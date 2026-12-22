@@ -1,8 +1,23 @@
+import { Colour } from "openrct2-flexui";
 import Palette from "../palettes/Palette";
 import { PaletteType } from "../palettes/PaletteType";
+import SceneryDesc from "../palettes/sceneryDesc";
 
 const pluginNamespace = "ForestForge";
 const palettesKey = `${pluginNamespace}.palettes`;
+
+type StoredSceneryDesc = {
+  identifier: string;
+  weight: number;
+  primaryColour?: Colour;
+  verticalOffset?: number;
+};
+
+type StoredPalette = {
+  name: string;
+  type?: PaletteType;
+  objects?: StoredSceneryDesc[];
+};
 
 export default class StorageService {
   private static readonly changeListeners = new Set<() => void>();
@@ -21,22 +36,53 @@ export default class StorageService {
     const storedPalettes = StorageService.getStoredPalettes()
       .filter(p => p.name !== palette.name);
     storedPalettes.push(palette);
-    context.sharedStorage.set(palettesKey, storedPalettes);
+    this.setStoredPalettes(storedPalettes);
     this.notifyChange();
   }
 
   public static removePalette(name: string) {
-    const storedStuff = context.sharedStorage.get<Palette[]>(palettesKey, []);
-    this.setStoredPalettes(storedStuff.filter(p => p.name !== name));
+    this.setStoredPalettes(this.getStoredPalettes().filter(p => p.name !== name));
     this.notifyChange();
   }
 
   public static setStoredPalettes(palettes: Palette[]) {
-    context.sharedStorage.set(palettesKey, palettes);
+    context.sharedStorage.set(palettesKey, this.toStoredPalettes(palettes));
   }
 
   public static getStoredPalettes(): Palette[] {
-    return context.sharedStorage.get<Palette[]>(palettesKey, []);
+    const stored = context.sharedStorage.get<StoredPalette[]>(palettesKey, []);
+    if (!Array.isArray(stored))
+      return [];
+
+    return stored
+      .filter((p): p is StoredPalette => !!p && typeof p.name === "string")
+      .map((p) => new Palette(
+        p.name,
+        Array.isArray(p.objects)
+          ? p.objects
+            .filter((o): o is StoredSceneryDesc => !!o && typeof o.identifier === "string" && typeof o.weight === "number")
+            .map((o) => new SceneryDesc(
+              o.identifier,
+              o.weight,
+              o.primaryColour ?? Colour.Invisible,
+              o.verticalOffset ?? 0
+            ))
+          : [],
+        p.type ?? PaletteType.Custom
+      ));
+  }
+
+  private static toStoredPalettes(palettes: Palette[]): StoredPalette[] {
+    return palettes.map((p) => ({
+      name: p.name,
+      type: p.type,
+      objects: p.objects.map((o) => ({
+        identifier: o.identifier,
+        weight: o.weight,
+        primaryColour: o.primaryColour,
+        verticalOffset: o.verticalOffset
+      }))
+    }));
   }
 
   private static notifyChange(): void {
