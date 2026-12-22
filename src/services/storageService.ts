@@ -5,7 +5,14 @@ const pluginNamespace = "ForestForge";
 const palettesKey = `${pluginNamespace}.palettes`;
 
 export default class StorageService {
-  public static onChange?: () => void;
+  private static readonly changeListeners = new Set<() => void>();
+
+  public static subscribe(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
 
   public static storePalette(palette: Palette) {
     if (palette.type === PaletteType.BuiltIn)
@@ -15,19 +22,13 @@ export default class StorageService {
       .filter(p => p.name !== palette.name);
     storedPalettes.push(palette);
     context.sharedStorage.set(palettesKey, storedPalettes);
-
-    if (this.onChange) {
-      this.onChange();
-    }
+    this.notifyChange();
   }
 
   public static removePalette(name: string) {
     const storedStuff = context.sharedStorage.get<Palette[]>(palettesKey, []);
     this.setStoredPalettes(storedStuff.filter(p => p.name !== name));
-
-    if (this.onChange) {
-      this.onChange();
-    }
+    this.notifyChange();
   }
 
   public static setStoredPalettes(palettes: Palette[]) {
@@ -36,5 +37,9 @@ export default class StorageService {
 
   public static getStoredPalettes(): Palette[] {
     return context.sharedStorage.get<Palette[]>(palettesKey, []);
+  }
+
+  private static notifyChange(): void {
+    this.changeListeners.forEach((listener) => listener());
   }
 }

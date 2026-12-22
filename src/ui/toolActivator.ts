@@ -5,15 +5,14 @@ import { SelectionTool } from "../selectionTool";
 import StorageService from "../services/storageService";
 import { WindowTab } from "./windowTab";
 
-let selectedPalette = 0;
-let activeTool: SelectionTool | undefined = undefined;
-let isActivated: boolean = false;
-
-let palettes: Palette[] = [];
-const dropdownList = store<string[]>([]);
-const buttonText = store<string>("Activate tool");
-
 export class ToolActivator extends WindowTab {
+  private selectedPaletteIndex = 0;
+  private activeTool: SelectionTool | undefined = undefined;
+  private isActivated = false;
+  private palettes: Palette[] = [];
+  private readonly dropdownList = store<string[]>([]);
+  private readonly buttonText = store<string>("Activate tool");
+
   constructor() {
     super();
     this.image = "scenery_trees";
@@ -21,23 +20,23 @@ export class ToolActivator extends WindowTab {
     this.height = 140;
     this.content = [
       dropdown({
-        items: dropdownList,
+        items: this.dropdownList,
         onChange: (index: number) => {
-          selectedPalette = index;
+          this.selectedPaletteIndex = index;
         }
       }),
       button({
-        text: buttonText,
+        text: this.buttonText,
         height: "28px",
         onClick: () => {
-          if (isActivated) {
+          if (this.isActivated) {
             this.cancelActiveTool();
           } else {
-            activeTool = new SelectionTool("forestForge", "tree_down");
-            activeTool.onCancel = this.cancel;
-            activeTool.activate();
-            buttonText.set("Cancel");
-            isActivated = true;
+            this.activeTool = new SelectionTool("forestForge", "tree_down");
+            this.activeTool.onCancel = () => this.cancel();
+            this.activeTool.activate();
+            this.buttonText.set("Cancel");
+            this.isActivated = true;
           }
         }
       }),
@@ -45,33 +44,40 @@ export class ToolActivator extends WindowTab {
         text: "Apply",
         height: "28px",
         onClick: () => {
-          activeTool?.apply(palettes[selectedPalette]);
-          buttonText.set("Activate tool");
-          isActivated = false;
+          const palette = this.palettes[this.selectedPaletteIndex];
+          if (palette) {
+            this.activeTool?.apply(palette);
+          }
+          this.buttonText.set("Activate tool");
+          this.isActivated = false;
+          this.activeTool = undefined;
         }
       })
     ];
-    loadPaletteList();
-    StorageService.onChange = () => loadPaletteList();
+    this.loadPaletteList();
+    StorageService.subscribe(() => this.loadPaletteList());
   }
 
   public cancelActiveTool(): void {
-    if (activeTool) {
-      activeTool.cancel();
-      activeTool = undefined;
-    } else if (isActivated) {
+    if (this.activeTool) {
+      this.activeTool.cancel();
+      this.activeTool = undefined;
+    } else if (this.isActivated) {
       this.cancel();
     }
   }
 
-  private cancel() {
-    isActivated = false;
-    activeTool = undefined;
-    buttonText.set("Activate tool");
+  private cancel(): void {
+    this.isActivated = false;
+    this.activeTool = undefined;
+    this.buttonText.set("Activate tool");
   }
-}
 
-function loadPaletteList() {
-  palettes = PaletteFactory.palettes();
-  dropdownList.set(palettes.map(p => p.name));
+  private loadPaletteList(): void {
+    this.palettes = PaletteFactory.palettes();
+    this.dropdownList.set(this.palettes.map(p => p.name));
+    if (this.selectedPaletteIndex >= this.palettes.length) {
+      this.selectedPaletteIndex = Math.max(0, this.palettes.length - 1);
+    }
+  }
 }
