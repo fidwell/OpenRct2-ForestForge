@@ -7,12 +7,6 @@ export default class SceneryDesc {
     readonly identifier: string,
     readonly weight: number,
     readonly primaryColour: Colour = Colour.Invisible,
-    readonly verticalOffset: number = 0) {
-      if (primaryColour === undefined) {
-        primaryColour = Colour.GrassGreenDark;
-      }
-      if (verticalOffset === undefined) {
-        verticalOffset = 0;
-      }
-  }
+    readonly verticalOffset: number = 0
+  ) {}
 }
