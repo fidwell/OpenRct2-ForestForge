@@ -21,4 +21,13 @@ export abstract class PaletteFactory {
     palettes.sort((a, b) => a.name.localeCompare(b.name));
     return palettes;
   }
+
+  public static uniqueName(name: string): string {
+    const existingNames = new Set(this.palettes().map(p => p.name));
+    let uniqueName = name;
+    while (existingNames.has(uniqueName)) {
+      uniqueName = `${uniqueName} 1`;
+    }
+    return uniqueName;
+  }
 }

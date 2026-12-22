@@ -46,7 +46,7 @@ export class PaletteList extends WindowTab {
           tooltip: "Create new palette",
           onClick: () => {
             showRenamer("", (name: string) => {
-              const newPalette = new Palette(name, [], PaletteType.Custom);
+              const newPalette = new Palette(PaletteFactory.uniqueName(name), [], PaletteType.Custom);
               this.savePalette(newPalette);
             });
           }
@@ -62,7 +62,7 @@ export class PaletteList extends WindowTab {
             const oldName = p.name;
             showRenamer(oldName, (name: string) => {
               StorageService.removePalette(oldName);
-              const newPalette = new Palette(name, p.objects, PaletteType.Custom);
+              const newPalette = new Palette(PaletteFactory.uniqueName(name), p.objects, PaletteType.Custom);
               this.savePalette(newPalette);
             });
           }
@@ -75,7 +75,7 @@ export class PaletteList extends WindowTab {
           disabled: this.noPaletteSelected,
           onClick: () => {
             const source = this.selectedPalette.get();
-            const copy = new Palette(`${source.name} copy`, source.objects, PaletteType.Custom);
+            const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), source.objects, PaletteType.Custom);
             this.savePalette(copy);
           }
         }),
