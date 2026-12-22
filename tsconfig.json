@@ -1,9 +1,8 @@
 {
   "compilerOptions": {
-    "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "module": "ES2020",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "noFallthroughCasesInSwitch": true,
     "noImplicitAny": true,
     "noImplicitOverride": true,
@@ -11,16 +10,15 @@
     "noImplicitThis": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "outDir": "out",
     "strict": true,
-    "target": "es5",
+    "target": "ES2020",
     "lib": [
-      "es5"
+      "ES2020"
     ]
   },
   "include": [
     "./lib/**/*.ts",
-    "./src/**/*.ts",
+    "./src/**/*.ts"
   ],
   "noEmit": true
 }
