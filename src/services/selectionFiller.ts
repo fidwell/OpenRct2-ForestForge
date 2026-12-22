@@ -36,20 +36,20 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
       logger.error("Found either no surfaces or more than one.");
       return;
     }
-    const surfaceHeight = surfaces[0].clearanceHeight;
+    const baseHeight = surfaces[0].baseHeight;
     const numberOfSelectedNeighbors = MapUtilities.numberOfSelectedNeighbors(tileHere, selection);
 
     if (numberOfSelectedNeighbors <= 4) {
       MapUtilities.neighboredCorners(location, selection).forEach((quadrant: number) => {
         const treeHere = getObject(quarterTileScenery, max => context.getRandom(0, max));
         if (treeHere !== undefined) {
-          placeObject(location, surfaceHeight, treeHere, quadrant)
+          placeObject(location, baseHeight, treeHere, quadrant)
         }
       });
     } else {
       const treeHere = getHeightBiasedObject(fullTileScenery, numberOfSelectedNeighbors);
       if (treeHere !== undefined) {
-        placeObject(location, surfaceHeight, treeHere, 0);
+        placeObject(location, baseHeight, treeHere, 0);
       }
     }
   });
@@ -111,13 +111,13 @@ function getHeightBiasedObject(list: SceneryDesc[], numberOfSelectedNeighbors: n
 
 function placeObject(
   location: CoordsXY,
-  surfaceHeight: number,
+  baseHeight: number,
   sceneryDesc: SceneryDesc,
   quadrant: number) {
   const args = <SmallSceneryPlaceArgs>{
     x: location.x << 5,
     y: location.y << 5,
-    z: (surfaceHeight - (sceneryDesc.verticalOffset ?? 0)) << 3,
+    z: (baseHeight - (sceneryDesc.verticalOffset ?? 0)) << 3,
     direction: context.getRandom(0, 4),
     object: sceneryDesc.object?.index,
     quadrant: quadrant,
