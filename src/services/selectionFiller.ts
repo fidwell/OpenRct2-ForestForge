@@ -47,12 +47,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
         }
       });
     } else {
-      const treeHere = getObject(fullTileScenery, max => {
-        // Randomly select a full-tile object, weighted based
-        // on how tall each potential object could be.
-        const gaussed = gaussianRandom((numberOfSelectedNeighbors - 6.5) / 4 * fullTileScenery.length, 2);
-        return clamp(gaussed, 0, max);
-      });
+      const treeHere = getHeightBiasedObject(fullTileScenery, numberOfSelectedNeighbors);
       if (treeHere !== undefined) {
         placeObject(location, surfaceHeight, treeHere, 0);
       }
@@ -95,6 +90,19 @@ function getObject(list: SceneryDesc[], randomGenerator: (max: number) => number
   }
 
   return list[list.length - 1];
+}
+
+function getHeightBiasedObject(list: SceneryDesc[], numberOfSelectedNeighbors: number): SceneryDesc | undefined {
+  if (list.length === 0) {
+    ui.showError("ForestForge", "No foliage could be placed.");
+    return undefined;
+  }
+
+  // Select a full-tile object by height rank (list is sorted by effective height).
+  // Denser selections bias toward taller objects.
+  const mean = ((numberOfSelectedNeighbors - 6.5) / 4) * list.length;
+  const index = Math.floor(clamp(gaussianRandom(mean, 2), 0, list.length - 1));
+  return list[index];
 }
 
 function placeObject(
