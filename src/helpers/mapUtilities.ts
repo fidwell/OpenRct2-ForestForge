@@ -14,7 +14,7 @@ export abstract class MapUtilities {
   }
 
   public static numberOfSelectedNeighbors(tile: CoordsXY, selection: CoordsXY[]): number {
-    return MapUtilities.neigborsOf(tile).filter(s => MapUtilities.contains(s, selection)).length;
+    return MapUtilities.neighborsOf(tile).filter(s => MapUtilities.contains(s, selection)).length;
   }
 
   // Quadrants
@@ -73,13 +73,13 @@ export abstract class MapUtilities {
     return selection.some(c => c.x === tile.x && c.y === tile.y);
   }
 
-  private static neigborsOf(tile: CoordsXY): CoordsXY[] {
+  private static neighborsOf(tile: CoordsXY): CoordsXY[] {
     return [
       <CoordsXY>{ x: tile.x - 1, y: tile.y - 1 },
       <CoordsXY>{ x: tile.x, y: tile.y - 1 },
       <CoordsXY>{ x: tile.x + 1, y: tile.y - 1 },
       <CoordsXY>{ x: tile.x - 1, y: tile.y },
-      <CoordsXY>{ x: tile.x + 2, y: tile.y },
+      <CoordsXY>{ x: tile.x + 1, y: tile.y },
       <CoordsXY>{ x: tile.x - 1, y: tile.y + 1 },
       <CoordsXY>{ x: tile.x, y: tile.y + 1 },
       <CoordsXY>{ x: tile.x + 1, y: tile.y + 1 }
