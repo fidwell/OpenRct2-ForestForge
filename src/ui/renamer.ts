@@ -27,7 +27,7 @@ const renamerWindow = window({
             button({
               text: "OK",
               onClick: () => {
-                renamerWindow.close();
+                windowHandle?.close();
                 if (_callback) {
                   _callback(nameValue.get());
                 }
@@ -39,7 +39,7 @@ const renamerWindow = window({
             button({
               text: "Cancel",
               onClick: () => {
-                renamerWindow.close();
+                windowHandle?.close();
               }
             })
           ]
@@ -47,16 +47,21 @@ const renamerWindow = window({
       ]
     })
   ],
-  onClose: () => isWindowOpen = false
+  onClose: () => {
+    isWindowOpen = false;
+    windowHandle = undefined;
+  }
 });
+
+let windowHandle: ReturnType<typeof renamerWindow.open> | undefined;
 
 export default function showRenamer(initial: string, callback: (result: string) => any): void {
   _callback = callback;
   nameValue.set(initial);
-  if (isWindowOpen) {
-    renamerWindow.focus();
+  if (isWindowOpen && windowHandle) {
+    windowHandle.focus();
   } else {
-    renamerWindow.open();
+    windowHandle = renamerWindow.open();
     isWindowOpen = true;
   }
 }

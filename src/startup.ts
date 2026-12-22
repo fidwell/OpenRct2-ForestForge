@@ -1,10 +1,9 @@
 import { tabwindow } from "openrct2-flexui";
-import { SelectionTool } from "./selectionTool";
 import { PaletteList } from "./ui/paletteList";
 import { ToolActivator } from "./ui/toolActivator";
 
-let activeTool: SelectionTool;
 let isWindowOpen = false;
+let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 
 const tabs = [
   new ToolActivator(),
@@ -17,8 +16,8 @@ const pluginWindow = tabwindow({
   height: 0,
   tabs: tabs.map(t => t.asTab()),
   onClose: () => {
-    activeTool?.cancel();
     isWindowOpen = false;
+    windowHandle = undefined;
     ui.tool?.cancel();
   }
 });
@@ -26,10 +25,10 @@ const pluginWindow = tabwindow({
 export function startup() {
   if (typeof ui !== "undefined") {
     ui.registerMenuItem("Forest Forge", () => {
-      if (isWindowOpen) {
-        pluginWindow.focus();
+      if (isWindowOpen && windowHandle) {
+        windowHandle.focus();
       } else {
-        pluginWindow.open();
+        windowHandle = pluginWindow.open();
         isWindowOpen = true;
       }
     });

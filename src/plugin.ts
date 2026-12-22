@@ -4,10 +4,10 @@ import { startup } from "./startup";
 
 registerPlugin({
   name: "ForestForge",
-  version: "1.0",
+  version: "1.0.0",
   authors: ["fidwell"],
   type: "remote",
   licence: "MIT",
-  targetApiVersion: 99,
+  targetApiVersion: 128, // src/openrct2/scripting/ScriptEngine.h
   main: startup,
 });
