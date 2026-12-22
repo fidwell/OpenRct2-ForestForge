@@ -271,7 +271,7 @@ export class PaletteList extends WindowTab {
         identifierHelper(o.identifier),
         o.verticalOffset?.toString() ?? "",
         o.weight.toString(),
-        o.primaryColour ? Colour[o.primaryColour] : ""
+        o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
       ]);
       this.paletteObjects.set(objectArray);
       ui.tool?.cancel();
