@@ -62,7 +62,7 @@ export class PaletteList extends WindowTab {
             const oldName = p.name;
             showRenamer(oldName, (name: string) => {
               StorageService.removePalette(oldName);
-              const newPalette = new Palette(PaletteFactory.uniqueName(name), p.objects, PaletteType.Custom);
+              const newPalette = new Palette(PaletteFactory.uniqueName(name), this.cloneObjects(p.objects), PaletteType.Custom);
               this.savePalette(newPalette);
             });
           }
@@ -75,7 +75,7 @@ export class PaletteList extends WindowTab {
           disabled: this.noPaletteSelected,
           onClick: () => {
             const source = this.selectedPalette.get();
-            const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), source.objects, PaletteType.Custom);
+            const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), this.cloneObjects(source.objects), PaletteType.Custom);
             this.savePalette(copy);
           }
         }),
@@ -331,6 +331,10 @@ export class PaletteList extends WindowTab {
       this.selectedObjectColour?.get(),
       this.selectedObjectVoffset?.get());
     this.savePalette(selectedPalette);
+  }
+
+  private cloneObjects(objects: SceneryDesc[]): SceneryDesc[] {
+    return objects.map(o => new SceneryDesc(o.identifier, o.weight, o.primaryColour, o.verticalOffset));
   }
 
   private usePickerTool(callback: (identifier: string) => any) {
