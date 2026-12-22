@@ -16,7 +16,6 @@ export class PaletteList extends WindowTab {
   private buttonSize = 24;
 
   private selectedPalette = store<Palette>(new Palette("", []));
-  private selectedPaletteIndex = -1;
   private noPaletteSelected = store<boolean>(true);
   private selectedPaletteIsBuiltIn = store<boolean>(true);
   private paletteObjects = store<string[][]>([]);
@@ -89,7 +88,7 @@ export class PaletteList extends WindowTab {
           onClick: () => {
             StorageService.removePalette(this.selectedPalette.get().name);
             this.refreshPaletteList();
-            this.clearObjectList();
+            this.selectPaletteByIndex(-1);
           }
         })
       ]),
@@ -99,12 +98,7 @@ export class PaletteList extends WindowTab {
         canSelect: true,
         isStriped: true,
         onClick: (index, _) => {
-          const palette = this.palettes[index];
-          this.selectedPalette.set(palette);
-          this.selectedPaletteIndex = index;
-          this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
-          this.noPaletteSelected.set(false);
-          this.clearObjectDetails();
+          this.selectPaletteByIndex(index);
         }
       }),
       groupbox({
@@ -308,8 +302,25 @@ export class PaletteList extends WindowTab {
   private savePalette(selectedPalette: Palette) {
     StorageService.storePalette(selectedPalette);
     this.refreshPaletteList();
+    const index = this.palettes.findIndex(p => p.name === selectedPalette.name && p.type === selectedPalette.type);
+    this.selectPaletteByIndex(index);
+  }
+
+  private selectPaletteByIndex(index: number): void {
+    if (index < 0 || index >= this.palettes.length) {
+      this.noPaletteSelected.set(true);
+      this.selectedPaletteIsBuiltIn.set(true);
+      this.clearObjectList();
+      this.selectedPalette.set(new Palette("", []));
+      return;
+    }
+
+    const palette = this.palettes[index];
+    this.noPaletteSelected.set(false);
+    this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
+    this.clearObjectDetails();
     this.selectedPalette.set(new Palette("", [])); // force list refresh
-    this.selectedPalette.set(this.palettes[this.selectedPaletteIndex]);
+    this.selectedPalette.set(palette);
   }
 
   private saveObject() {
