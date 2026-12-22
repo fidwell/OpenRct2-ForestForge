@@ -8,7 +8,7 @@ let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 const toolActivator = new ToolActivator();
 const tabs = [
   toolActivator,
-  new PaletteList()
+  new PaletteList(() => toolActivator.cancelActiveTool())
 ];
 
 const pluginWindow = tabwindow({

@@ -14,6 +14,7 @@ export class PaletteList extends WindowTab {
   private palettes: Palette[] = [];
   private paletteListView = store<ListViewItem[]>([]);
   private buttonSize = 24;
+  private readonly beforePicker: () => void;
 
   private selectedPalette = store<Palette>(new Palette("", []));
   private noPaletteSelected = store<boolean>(true);
@@ -27,8 +28,9 @@ export class PaletteList extends WindowTab {
   private selectedObjectVoffset = store<number>(0);
   private selectedObjectColour = store<Colour>(0);
 
-  constructor() {
+  constructor(beforePicker: () => void = () => {}) {
     super();
+    this.beforePicker = beforePicker;
     this.refreshPaletteList();
     this.image = {
       frameBase: 5277,
@@ -112,6 +114,7 @@ export class PaletteList extends WindowTab {
             tooltip: "Add a new object by selecting from the map",
             disabled: this.noPaletteSelected,
             onClick: () => {
+              this.beforePicker();
               this.usePickerTool((identifier: string) => {
                 const palette = this.selectedPalette.get();
                 const object = new SceneryDesc(identifier, 1);
@@ -148,13 +151,7 @@ export class PaletteList extends WindowTab {
                 return;
 
               const index = Number(this.paletteObjects.get()[indexStr][0]);
-              const object = this.selectedPalette.get().objects[Number(index)];
-              this.entryDisabled.set(false);
-              this.selectedObjectIndex = index;
-              this.selectedObjectIdentifier.set(object.identifier);
-              this.selectedObjectWeight.set(object.weight);
-              this.selectedObjectVoffset.set(object.verticalOffset ?? 0);
-              this.selectedObjectColour.set(object.primaryColour ?? Colour.Invisible);
+              this.selectObjectByIndex(index);
             }
           })
         ]
@@ -174,7 +171,8 @@ export class PaletteList extends WindowTab {
                     tooltip: "Change this object by selecting from the map",
                     disabled: this.entryDisabled,
                     onClick: () => {
-                      this.usePickerTool((identifier: string) => {
+                      this.beforePicker();
+              this.usePickerTool((identifier: string) => {
                         this.selectedObjectIdentifier.set(identifier);
                         this.saveObject();
                       })
@@ -189,7 +187,9 @@ export class PaletteList extends WindowTab {
                     onClick: () => {
                       const palette = this.selectedPalette.get();
                       const object = palette.objects[this.selectedObjectIndex];
-                      palette.objects.push(object);
+                      if (!object)
+                        return;
+                      palette.objects.push(new SceneryDesc(object.identifier, object.weight, object.primaryColour, object.verticalOffset));
                       this.savePalette(palette);
                     }
                   }),
@@ -274,7 +274,6 @@ export class PaletteList extends WindowTab {
         o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
       ]);
       this.paletteObjects.set(objectArray);
-      ui.tool?.cancel();
     });
   }
 
@@ -299,14 +298,14 @@ export class PaletteList extends WindowTab {
     ]));
   }
 
-  private savePalette(selectedPalette: Palette) {
+  private savePalette(selectedPalette: Palette, preferredObjectIndex: number = -1) {
     StorageService.storePalette(selectedPalette);
     this.refreshPaletteList();
     const index = this.palettes.findIndex(p => p.name === selectedPalette.name && p.type === selectedPalette.type);
-    this.selectPaletteByIndex(index);
+    this.selectPaletteByIndex(index, preferredObjectIndex);
   }
 
-  private selectPaletteByIndex(index: number): void {
+  private selectPaletteByIndex(index: number, preferredObjectIndex: number = -1): void {
     if (index < 0 || index >= this.palettes.length) {
       this.noPaletteSelected.set(true);
       this.selectedPaletteIsBuiltIn.set(true);
@@ -321,16 +320,36 @@ export class PaletteList extends WindowTab {
     this.clearObjectDetails();
     this.selectedPalette.set(new Palette("", [])); // force list refresh
     this.selectedPalette.set(palette);
+
+    if (preferredObjectIndex >= 0 && preferredObjectIndex < palette.objects.length) {
+      this.selectObjectByIndex(preferredObjectIndex, palette);
+    }
+  }
+
+  private selectObjectByIndex(index: number, palette: Palette = this.selectedPalette.get()): void {
+    const object = palette.objects[index];
+    if (!object)
+      return;
+
+    this.entryDisabled.set(false);
+    this.selectedObjectIndex = index;
+    this.selectedObjectIdentifier.set(object.identifier);
+    this.selectedObjectWeight.set(object.weight);
+    this.selectedObjectVoffset.set(object.verticalOffset ?? 0);
+    this.selectedObjectColour.set(object.primaryColour ?? Colour.Invisible);
   }
 
   private saveObject() {
     const selectedPalette = this.selectedPalette.get();
+    if (this.selectedObjectIndex < 0 || this.selectedObjectIndex >= selectedPalette.objects.length)
+      return;
+
     selectedPalette.objects[this.selectedObjectIndex] = new SceneryDesc(
       this.selectedObjectIdentifier?.get(),
       this.selectedObjectWeight?.get(),
       this.selectedObjectColour?.get(),
       this.selectedObjectVoffset?.get());
-    this.savePalette(selectedPalette);
+    this.savePalette(selectedPalette, this.selectedObjectIndex);
   }
 
   private cloneObjects(objects: SceneryDesc[]): SceneryDesc[] {
@@ -342,18 +361,21 @@ export class PaletteList extends WindowTab {
       id: "forest-forge-picker",
       cursor: "cross_hair",
       onDown: (e) => {
-        if (e.mapCoords && e.tileElementIndex) {
-          const tileHere = MapUtilities.toTileCoords(e.mapCoords);
-          const tile = map.getTile(tileHere.x, tileHere.y);
-          const element = tile.elements[e.tileElementIndex];
+        if (!e.mapCoords || e.tileElementIndex === undefined)
+          return;
 
-          if (element.type !== "small_scenery")
-            return;
+        const tileHere = MapUtilities.toTileCoords(e.mapCoords);
+        const tile = map.getTile(tileHere.x, tileHere.y);
+        const element = tile.elements[e.tileElementIndex];
+        if (!element || element.type !== "small_scenery")
+          return;
 
-          const scenery = element as SmallSceneryElement;
-          const asObject = objectManager.getObject("small_scenery", scenery.object);
-          callback(asObject.identifier);
-        }
+        const scenery = element as SmallSceneryElement;
+        const asObject = objectManager.getObject("small_scenery", scenery.object);
+        if (!asObject)
+          return;
+
+        callback(asObject.identifier);
         ui.tool?.cancel();
       },
     });
