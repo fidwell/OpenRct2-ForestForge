@@ -128,12 +128,17 @@ function effectiveHeight(scenery: SceneryDesc): number {
 }
 
 function gaussianRandom(mean: number = 0, stdDev: number = 1): number {
-  const u = 1 - Math.random();
-  const v = Math.random();
+  const u = 1 - randomFloat();
+  const v = randomFloat();
   const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
   return z * stdDev + mean;
 }
 
 function clamp(value: number, min: number = 0, max: number = 1) {
   return value < min ? min : value > max ? max : value;
+}
+
+function randomFloat() {
+  const max = 65536;
+  return context.getRandom(0, max) / max;
 }
