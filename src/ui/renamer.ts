@@ -27,9 +27,13 @@ const renamerWindow = window({
             button({
               text: "OK",
               onClick: () => {
+                const name = nameValue.get().trim();
+                if (!name)
+                  return;
+
                 windowHandle?.close();
                 if (_callback) {
-                  _callback(nameValue.get());
+                  _callback(name);
                 }
               }
             }),
