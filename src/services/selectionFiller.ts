@@ -55,10 +55,14 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
   });
 }
 
-function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]): SmallSceneryObject {
+function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]): SmallSceneryObject | undefined {
   const sceneryObjectMatches = allScenery.filter(s => s.identifier === scenery.identifier);
-  if (sceneryObjectMatches.length !== 1) {
-    logger.error(`Scenery identifier ${scenery.identifier} could not be loaded.`);
+  if (sceneryObjectMatches.length === 0) {
+    logger.error(`Scenery identifier ${scenery.identifier} could not be found.`);
+    return undefined;
+  }
+  if (sceneryObjectMatches.length > 1) {
+    logger.warning(`Scenery identifier ${scenery.identifier} matched multiple objects; using the first match.`);
   }
   return sceneryObjectMatches[0];
 }
