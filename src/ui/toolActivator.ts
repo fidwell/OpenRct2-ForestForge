@@ -31,7 +31,7 @@ export class ToolActivator extends WindowTab {
         height: "28px",
         onClick: () => {
           if (isActivated) {
-            activeTool?.cancel();
+            this.cancelActiveTool();
           } else {
             activeTool = new SelectionTool("forestForge", "tree_down");
             activeTool.onCancel = this.cancel;
@@ -55,8 +55,18 @@ export class ToolActivator extends WindowTab {
     StorageService.onChange = () => loadPaletteList();
   }
 
+  public cancelActiveTool(): void {
+    if (activeTool) {
+      activeTool.cancel();
+      activeTool = undefined;
+    } else if (isActivated) {
+      this.cancel();
+    }
+  }
+
   private cancel() {
     isActivated = false;
+    activeTool = undefined;
     buttonText.set("Activate tool");
   }
 }

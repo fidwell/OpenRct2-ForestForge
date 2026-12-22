@@ -5,8 +5,9 @@ import { ToolActivator } from "./ui/toolActivator";
 let isWindowOpen = false;
 let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 
+const toolActivator = new ToolActivator();
 const tabs = [
-  new ToolActivator(),
+  toolActivator,
   new PaletteList()
 ];
 
@@ -18,7 +19,7 @@ const pluginWindow = tabwindow({
   onClose: () => {
     isWindowOpen = false;
     windowHandle = undefined;
-    ui.tool?.cancel();
+    toolActivator.cancelActiveTool();
   }
 });
 

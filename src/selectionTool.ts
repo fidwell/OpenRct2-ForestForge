@@ -29,11 +29,15 @@ export class SelectionTool {
   }
 
   apply(palette: Palette): void {
-    finish(this, palette);
+    fillSelectionWithScenery(this._selection, palette);
     this.cancel();
   }
 
   cancel(): void {
+    this._isDragging = false;
+    this._selection = [];
+    ui.tileSelection.tiles = [];
+    toggleGridOverlay(false);
     ui.tool?.cancel();
     if (this.onCancel)
       this.onCancel();
@@ -76,13 +80,6 @@ function move(tool: SelectionTool, args: ToolEventArgs): void {
 
   const location = MapUtilities.toTileCoords(args.mapCoords);
   tool._selection = toggleTile(tool._selection, location, tool._isAddingToSelection);
-}
-
-function finish(tool: SelectionTool, palette: Palette): void {
-  toggleGridOverlay(false);
-  fillSelectionWithScenery(tool._selection, palette);
-  tool._selection = [];
-  ui.tileSelection.tiles = [];
 }
 
 function toggleTile(collection: CoordsXY[], location: CoordsXY, isAdding: boolean): CoordsXY[] {
