@@ -1,28 +1,27 @@
-import { button, dropdown, store } from "openrct2-flexui";
-import Palette from "../palettes/Palette";
-import { PaletteFactory } from "../palettes/paletteFactory";
+import { button, dropdown } from "openrct2-flexui";
 import { SelectionTool } from "../selectionTool";
-import StorageService from "../services/storageService";
+import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
+import { store } from "openrct2-flexui";
 
 export class ToolActivator extends WindowTab {
-  private selectedPaletteIndex = 0;
   private activeTool: SelectionTool | undefined = undefined;
   private isActivated = false;
-  private palettes: Palette[] = [];
-  private readonly dropdownList = store<string[]>([]);
   private readonly buttonText = store<string>("Activate tool");
+  private readonly model: PaletteSelectionModel;
 
-  constructor() {
+  constructor(model: PaletteSelectionModel) {
     super();
+    this.model = model;
     this.image = "scenery_trees";
     this.width = 200;
     this.height = 140;
     this.content = [
       dropdown({
-        items: this.dropdownList,
+        items: this.model.names,
+        selectedIndex: this.model.selectedIndex,
         onChange: (index: number) => {
-          this.selectedPaletteIndex = index;
+          this.model.selectIndex(index);
         }
       }),
       button({
@@ -44,7 +43,7 @@ export class ToolActivator extends WindowTab {
         text: "Apply",
         height: "28px",
         onClick: () => {
-          const palette = this.palettes[this.selectedPaletteIndex];
+          const palette = this.model.getSelectedPalette();
           if (palette) {
             this.activeTool?.apply(palette);
           }
@@ -54,8 +53,6 @@ export class ToolActivator extends WindowTab {
         }
       })
     ];
-    this.loadPaletteList();
-    StorageService.subscribe(() => this.loadPaletteList());
   }
 
   public cancelActiveTool(): void {
@@ -71,13 +68,5 @@ export class ToolActivator extends WindowTab {
     this.isActivated = false;
     this.activeTool = undefined;
     this.buttonText.set("Activate tool");
-  }
-
-  private loadPaletteList(): void {
-    this.palettes = PaletteFactory.palettes();
-    this.dropdownList.set(this.palettes.map(p => p.name));
-    if (this.selectedPaletteIndex >= this.palettes.length) {
-      this.selectedPaletteIndex = Math.max(0, this.palettes.length - 1);
-    }
   }
 }

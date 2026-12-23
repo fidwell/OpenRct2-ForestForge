@@ -6,32 +6,32 @@ import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
 import StorageService from "../services/storageService";
+import { PaletteSelectionModel } from "./paletteSelection";
 import showRenamer from "./renamer";
 import { WindowTab } from "./windowTab";
 
 export class PaletteList extends WindowTab {
-  // todo: make this a store, so the listview can update
-  private palettes: Palette[] = [];
-  private paletteListView = store<ListViewItem[]>([]);
-  private buttonSize = 24;
+  private readonly model: PaletteSelectionModel;
+  private readonly paletteListView = store<ListViewItem[]>([]);
+  private readonly buttonSize = 24;
   private readonly beforePicker: () => void;
 
-  private selectedPalette = store<Palette>(new Palette("", []));
-  private noPaletteSelected = store<boolean>(true);
-  private selectedPaletteIsBuiltIn = store<boolean>(true);
-  private paletteObjects = store<string[][]>([]);
+  private readonly selectedPalette = store<Palette>(new Palette("", []));
+  private readonly noPaletteSelected = store<boolean>(true);
+  private readonly selectedPaletteIsBuiltIn = store<boolean>(true);
+  private readonly paletteObjects = store<string[][]>([]);
 
-  private entryDisabled = store<boolean>(true);
-  private selectedObjectIndex = 0;
-  private selectedObjectIdentifier = store<string>("");
-  private selectedObjectWeight = store<number>(0);
-  private selectedObjectVoffset = store<number>(0);
-  private selectedObjectColour = store<Colour>(0);
+  private readonly entryDisabled = store<boolean>(true);
+  private selectedObjectIndex = -1;
+  private readonly selectedObjectIdentifier = store<string>("");
+  private readonly selectedObjectWeight = store<number>(0);
+  private readonly selectedObjectVoffset = store<number>(0);
+  private readonly selectedObjectColour = store<Colour>(0);
 
-  constructor(beforePicker: () => void = () => {}) {
+  constructor(model: PaletteSelectionModel, beforePicker: () => void = () => {}) {
     super();
+    this.model = model;
     this.beforePicker = beforePicker;
-    this.refreshPaletteList();
     this.image = {
       frameBase: 5277,
       frameCount: 7,
@@ -49,6 +49,7 @@ export class PaletteList extends WindowTab {
           onClick: () => {
             showRenamer("", (name: string) => {
               const newPalette = new Palette(PaletteFactory.uniqueName(name), [], PaletteType.Custom);
+              this.model.requestSelection({ name: newPalette.name, type: newPalette.type });
               this.savePalette(newPalette);
             });
           }
@@ -65,6 +66,7 @@ export class PaletteList extends WindowTab {
             showRenamer(oldName, (name: string) => {
               StorageService.removePalette(oldName);
               const newPalette = new Palette(PaletteFactory.uniqueName(name), this.cloneObjects(p.objects), PaletteType.Custom);
+              this.model.requestSelection({ name: newPalette.name, type: newPalette.type });
               this.savePalette(newPalette);
             });
           }
@@ -78,6 +80,7 @@ export class PaletteList extends WindowTab {
           onClick: () => {
             const source = this.selectedPalette.get();
             const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), this.cloneObjects(source.objects), PaletteType.Custom);
+            this.model.requestSelection({ name: copy.name, type: copy.type });
             this.savePalette(copy);
           }
         }),
@@ -88,9 +91,11 @@ export class PaletteList extends WindowTab {
           tooltip: "Delete selected palette",
           disabled: this.selectedPaletteIsBuiltIn,
           onClick: () => {
-            StorageService.removePalette(this.selectedPalette.get().name);
-            this.refreshPaletteList();
-            this.selectPaletteByIndex(-1);
+            const selected = this.selectedPalette.get();
+            const index = this.model.selectedIndex.get();
+            StorageService.removePalette(selected.name);
+            this.model.refresh(null);
+            this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
           }
         })
       ]),
@@ -99,8 +104,9 @@ export class PaletteList extends WindowTab {
         items: this.paletteListView,
         canSelect: true,
         isStriped: true,
+        selectedCell: this.model.selectedCell,
         onClick: (index, _) => {
-          this.selectPaletteByIndex(index);
+          this.model.selectIndex(index);
         }
       }),
       groupbox({
@@ -265,6 +271,25 @@ export class PaletteList extends WindowTab {
       })
     ];
 
+    this.model.names.subscribe(() => this.refreshPaletteList());
+
+    this.model.selectedIndex.subscribe((index) => {
+      const palette = index >= 0 ? this.model.getPalettes()[index] : undefined;
+      if (!palette) {
+        this.noPaletteSelected.set(true);
+        this.selectedPaletteIsBuiltIn.set(true);
+        this.clearObjectList();
+        this.selectedPalette.set(new Palette("", []));
+        return;
+      }
+
+      this.noPaletteSelected.set(false);
+      this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
+      this.clearObjectDetails();
+      this.selectedPalette.set(new Palette("", [])); // force list refresh
+      this.selectedPalette.set(palette);
+    });
+
     this.selectedPalette.subscribe((b) => {
       const objectArray = b.objects.map((o: SceneryDesc, i: number) => [
         i.toString(),
@@ -275,6 +300,9 @@ export class PaletteList extends WindowTab {
       ]);
       this.paletteObjects.set(objectArray);
     });
+
+    this.refreshPaletteList();
+    this.model.selectIndex(this.model.selectedIndex.get());
   }
 
   private clearObjectList() {
@@ -291,38 +319,18 @@ export class PaletteList extends WindowTab {
   }
 
   private refreshPaletteList() {
-    this.palettes = PaletteFactory.palettes();
-    this.paletteListView.set(this.palettes.map(p => [
+    this.paletteListView.set(this.model.getPalettes().map(p => [
       p.name,
       PaletteType[p.type]
     ]));
   }
 
   private savePalette(selectedPalette: Palette, preferredObjectIndex: number = -1) {
+    this.model.requestSelection({ name: selectedPalette.name, type: selectedPalette.type });
     StorageService.storePalette(selectedPalette);
-    this.refreshPaletteList();
-    const index = this.palettes.findIndex(p => p.name === selectedPalette.name && p.type === selectedPalette.type);
-    this.selectPaletteByIndex(index, preferredObjectIndex);
-  }
-
-  private selectPaletteByIndex(index: number, preferredObjectIndex: number = -1): void {
-    if (index < 0 || index >= this.palettes.length) {
-      this.noPaletteSelected.set(true);
-      this.selectedPaletteIsBuiltIn.set(true);
-      this.clearObjectList();
-      this.selectedPalette.set(new Palette("", []));
-      return;
-    }
-
-    const palette = this.palettes[index];
-    this.noPaletteSelected.set(false);
-    this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
-    this.clearObjectDetails();
-    this.selectedPalette.set(new Palette("", [])); // force list refresh
-    this.selectedPalette.set(palette);
-
-    if (preferredObjectIndex >= 0 && preferredObjectIndex < palette.objects.length) {
-      this.selectObjectByIndex(preferredObjectIndex, palette);
+    this.model.refresh({ name: selectedPalette.name, type: selectedPalette.type });
+    if (preferredObjectIndex >= 0) {
+      this.selectObjectByIndex(preferredObjectIndex, this.selectedPalette.get());
     }
   }
 

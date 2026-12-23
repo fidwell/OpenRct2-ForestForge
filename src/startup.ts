@@ -1,14 +1,16 @@
 import { tabwindow } from "openrct2-flexui";
 import { PaletteList } from "./ui/paletteList";
+import { PaletteSelectionModel } from "./ui/paletteSelection";
 import { ToolActivator } from "./ui/toolActivator";
 
 let isWindowOpen = false;
 let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 
-const toolActivator = new ToolActivator();
+const paletteSelection = new PaletteSelectionModel();
+const toolActivator = new ToolActivator(paletteSelection);
 const tabs = [
   toolActivator,
-  new PaletteList(() => toolActivator.cancelActiveTool())
+  new PaletteList(paletteSelection, () => toolActivator.cancelActiveTool())
 ];
 
 const pluginWindow = tabwindow({
