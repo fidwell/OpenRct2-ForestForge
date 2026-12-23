@@ -6,9 +6,9 @@ import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
 import StorageService from "../services/storageService";
+import showConfirm from "./confirm";
 import { PaletteSelectionModel } from "./paletteSelection";
 import showRenamer from "./renamer";
-import showConfirm from "./confirm";
 import { WindowTab } from "./windowTab";
 
 export class PaletteList extends WindowTab {
@@ -21,6 +21,7 @@ export class PaletteList extends WindowTab {
   private readonly noPaletteSelected = store<boolean>(true);
   private readonly selectedPaletteIsBuiltIn = store<boolean>(true);
   private readonly paletteObjects = store<string[][]>([]);
+  private readonly paletteObjectsHint = store<string>("");
 
   private readonly entryDisabled = store<boolean>(true);
   private selectedObjectIndex = -1;
@@ -112,6 +113,9 @@ export class PaletteList extends WindowTab {
           this.model.selectIndex(index);
         }
       }),
+      label({
+        text: this.paletteObjectsHint
+      }),
       groupbox({
         text: "Edit palette",
         disabled: this.selectedPaletteIsBuiltIn,
@@ -128,7 +132,7 @@ export class PaletteList extends WindowTab {
                 const palette = this.selectedPalette.get();
                 const object = new SceneryDesc(identifier, 1);
                 palette.objects.push(object);
-                this.savePalette(palette);
+                this.savePalette(palette, palette.objects.length - 1);
               })
             }
           }),
@@ -199,7 +203,7 @@ export class PaletteList extends WindowTab {
                       if (!object)
                         return;
                       palette.objects.push(new SceneryDesc(object.identifier, object.weight, object.primaryColour, object.verticalOffset));
-                      this.savePalette(palette);
+                      this.savePalette(palette, palette.objects.length - 1);
                     }
                   }),
                   button({
@@ -303,6 +307,11 @@ export class PaletteList extends WindowTab {
       this.clearObjectDetails();
       this.selectedPalette.set(new Palette("", [])); // force list refresh
       this.selectedPalette.set(palette);
+      if (palette.type !== PaletteType.BuiltIn && palette.objects.length > 0) {
+        this.selectObjectByIndex(0, palette);
+      } else {
+        this.updatePaletteHint(palette);
+      }
     });
 
     this.selectedPalette.subscribe((b) => {
@@ -314,6 +323,7 @@ export class PaletteList extends WindowTab {
         o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
       ]);
       this.paletteObjects.set(objectArray);
+      this.updatePaletteHint(b);
     });
 
     this.refreshPaletteList();
@@ -333,6 +343,18 @@ export class PaletteList extends WindowTab {
     this.selectedObjectColour.set(Colour.Invisible);
   }
 
+  private updatePaletteHint(palette: Palette = this.selectedPalette.get()): void {
+    if (this.noPaletteSelected.get() || this.selectedPaletteIsBuiltIn.get()) {
+      this.paletteObjectsHint.set("");
+      return;
+    }
+    if (palette.objects.length === 0) {
+      this.paletteObjectsHint.set("No objects yet. Use eyedropper to add scenery.");
+      return;
+    }
+    this.paletteObjectsHint.set("");
+  }
+
   private refreshPaletteList() {
     this.paletteListView.set(this.model.getPalettes().map(p => [
       p.name,
@@ -344,8 +366,22 @@ export class PaletteList extends WindowTab {
     this.model.requestSelection({ name: selectedPalette.name, type: selectedPalette.type });
     StorageService.storePalette(selectedPalette);
     this.model.refresh({ name: selectedPalette.name, type: selectedPalette.type });
-    if (preferredObjectIndex >= 0) {
-      this.selectObjectByIndex(preferredObjectIndex, this.selectedPalette.get());
+
+    // Refresh UI even when the selected index is unchanged
+    const current = this.model.getSelectedPalette() ?? selectedPalette;
+    this.noPaletteSelected.set(false);
+    this.selectedPaletteIsBuiltIn.set(current.type === PaletteType.BuiltIn);
+    this.clearObjectDetails();
+    this.selectedPalette.set(new Palette("", [])); // force list refresh
+    this.selectedPalette.set(current);
+
+    const indexToSelect = preferredObjectIndex >= 0
+      ? preferredObjectIndex
+      : (current.type !== PaletteType.BuiltIn && current.objects.length > 0 ? 0 : -1);
+    if (indexToSelect >= 0) {
+      this.selectObjectByIndex(indexToSelect, current);
+    } else {
+      this.updatePaletteHint(current);
     }
   }
 
@@ -360,6 +396,7 @@ export class PaletteList extends WindowTab {
     this.selectedObjectWeight.set(object.weight);
     this.selectedObjectVoffset.set(object.verticalOffset ?? 0);
     this.selectedObjectColour.set(object.primaryColour ?? Colour.Invisible);
+    this.updatePaletteHint(palette);
   }
 
   private saveObject() {
