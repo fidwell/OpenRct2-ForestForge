@@ -29,6 +29,7 @@ export class PaletteList extends WindowTab {
   private readonly selectedObjectWeight = store<number>(0);
   private readonly selectedObjectVoffset = store<number>(0);
   private readonly selectedObjectColour = store<Colour>(0);
+  private readonly selectedObjectColourVisibility = store<"visible" | "none">("none");
 
   constructor(model: PaletteSelectionModel, beforePicker: () => void = () => {}) {
     super();
@@ -269,6 +270,7 @@ export class PaletteList extends WindowTab {
                 ]
               }),
               horizontal({
+                visibility: this.selectedObjectColourVisibility,
                 content: [
                   label({
                     text: "Colour",
@@ -315,13 +317,17 @@ export class PaletteList extends WindowTab {
     });
 
     this.selectedPalette.subscribe((b) => {
-      const objectArray = b.objects.map((o: SceneryDesc, i: number) => [
-        i.toString(),
-        this.getObjectName(o.identifier),
-        o.verticalOffset?.toString() ?? "",
-        o.weight.toString(),
-        o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
-      ]);
+      const objectArray = b.objects.map((o: SceneryDesc, i: number) => {
+        const sceneryObject = this.getSmallSceneryObject(o.identifier);
+        const colourable = sceneryObject ? this.hasPrimaryColour(sceneryObject) : false;
+        return [
+          i.toString(),
+          sceneryObject?.name ?? identifierHelper(o.identifier),
+          o.verticalOffset?.toString() ?? "",
+          o.weight.toString(),
+          colourable && o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
+        ];
+      });
       this.paletteObjects.set(objectArray);
       this.updatePaletteHint(b);
     });
@@ -362,9 +368,17 @@ export class PaletteList extends WindowTab {
     ]));
   }
 
-  private getObjectName(identifier: string): string {
-    const match = objectManager.getAllObjects("small_scenery").find(o => o.identifier === identifier);
-    return match?.name ?? identifierHelper(identifier);
+  private getSmallSceneryObject(identifier: string): SmallSceneryObject | undefined {
+    return objectManager.getAllObjects("small_scenery").find(o => o.identifier === identifier);
+  }
+
+  private hasPrimaryColour(obj: SmallSceneryObject): boolean {
+    return (obj.flags & (1 << 10)) !== 0;
+  }
+
+  private isObjectColourable(identifier: string): boolean {
+    const obj = this.getSmallSceneryObject(identifier);
+    return obj ? this.hasPrimaryColour(obj) : false;
   }
 
   private savePalette(selectedPalette: Palette, preferredObjectIndex: number = -1) {
@@ -401,6 +415,7 @@ export class PaletteList extends WindowTab {
     this.selectedObjectWeight.set(object.weight);
     this.selectedObjectVoffset.set(object.verticalOffset ?? 0);
     this.selectedObjectColour.set(object.primaryColour ?? Colour.Invisible);
+    this.selectedObjectColourVisibility.set(this.isObjectColourable(object.identifier) ? "visible" : "none");
     this.updatePaletteHint(palette);
   }
 
