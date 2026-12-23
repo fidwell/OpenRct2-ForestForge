@@ -71,6 +71,7 @@ export class PaletteSelectionModel {
 
     if (this.palettes.length === 0) {
       this.selectedIndex.set(-1);
+      this.syncSelectedCell(-1);
       return;
     }
 
@@ -83,10 +84,8 @@ export class PaletteSelectionModel {
       }
     }
 
-    const current = this.selectedIndex.get();
-    const clamped = Math.min(Math.max(current, 0), this.palettes.length - 1);
-    this.selectedIndex.set(clamped);
-    this.syncSelectedCell(clamped);
+    this.selectedIndex.set(0);
+    this.syncSelectedCell(0);
   }
 
   private getRef(palette: Palette | undefined): PaletteRef | null {

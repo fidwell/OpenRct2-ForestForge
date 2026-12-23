@@ -8,6 +8,7 @@ import SceneryDesc from "../palettes/sceneryDesc";
 import StorageService from "../services/storageService";
 import { PaletteSelectionModel } from "./paletteSelection";
 import showRenamer from "./renamer";
+import showConfirm from "./confirm";
 import { WindowTab } from "./windowTab";
 
 export class PaletteList extends WindowTab {
@@ -92,10 +93,12 @@ export class PaletteList extends WindowTab {
           disabled: this.selectedPaletteIsBuiltIn,
           onClick: () => {
             const selected = this.selectedPalette.get();
-            const index = this.model.selectedIndex.get();
-            StorageService.removePalette(selected.name);
-            this.model.refresh(null);
-            this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
+            showConfirm(`Delete palette "${selected.name}"?`, () => {
+              const index = this.model.selectedIndex.get();
+              StorageService.removePalette(selected.name);
+              this.model.refresh();
+              this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
+            });
           }
         })
       ]),
@@ -207,8 +210,20 @@ export class PaletteList extends WindowTab {
                     disabled: this.entryDisabled,
                     onClick: () => {
                       const palette = this.selectedPalette.get();
-                      palette.objects.splice(this.selectedObjectIndex, 1);
-                      this.savePalette(palette);
+                      const index = this.selectedObjectIndex;
+                      const object = palette.objects[index];
+                      if (!object)
+                        return;
+                      const label = identifierHelper(object.identifier);
+                      showConfirm(`Delete object "${label}"?`, () => {
+                        const currentPalette = this.selectedPalette.get();
+                        if (index < 0 || index >= currentPalette.objects.length)
+                          return;
+                        currentPalette.objects.splice(index, 1);
+                        this.selectedObjectIndex = -1;
+                        this.entryDisabled.set(true);
+                        this.savePalette(currentPalette);
+                      });
                     }
                   })
                 ]
