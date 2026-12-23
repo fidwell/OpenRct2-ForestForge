@@ -141,8 +141,8 @@ export class PaletteList extends WindowTab {
               header: "#",
               width: 0
             }, {
-              header: "Identifier",
-              width: 80,
+              header: "Name",
+              width: 140,
               canSort: true
             }, {
               header: "V-offset",
@@ -317,7 +317,7 @@ export class PaletteList extends WindowTab {
     this.selectedPalette.subscribe((b) => {
       const objectArray = b.objects.map((o: SceneryDesc, i: number) => [
         i.toString(),
-        identifierHelper(o.identifier),
+        this.getObjectName(o.identifier),
         o.verticalOffset?.toString() ?? "",
         o.weight.toString(),
         o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
@@ -360,6 +360,11 @@ export class PaletteList extends WindowTab {
       p.name,
       PaletteType[p.type]
     ]));
+  }
+
+  private getObjectName(identifier: string): string {
+    const match = objectManager.getAllObjects("small_scenery").find(o => o.identifier === identifier);
+    return match?.name ?? identifierHelper(identifier);
   }
 
   private savePalette(selectedPalette: Palette, preferredObjectIndex: number = -1) {
