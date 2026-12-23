@@ -69,38 +69,25 @@ export class SelectionTool {
 
 function down(tool: SelectionTool, args: ToolEventArgs): void {
   const location = toTile(args);
-  if (!location) {
-    tool._isDragging = true;
-    return;
-  }
-
   tool._isDragging = true;
   tool.lastHoverTile = location;
-  applyBrush(tool, location);
+  if (location) {
+    applyBrush(tool, location);
+  }
   updateHighlight(tool);
 }
 
 function up(tool: SelectionTool, _args: ToolEventArgs): void {
   const location = toTile(_args);
   tool._isDragging = false;
-  if (location) {
-    tool.lastHoverTile = location;
-  }
+  tool.lastHoverTile = location;
   updateHighlight(tool);
 }
 
 function move(tool: SelectionTool, args: ToolEventArgs): void {
   const location = toTile(args);
-  if (!location) {
-    if (!tool._isDragging && tool.lastHoverTile) {
-      tool.lastHoverTile = undefined;
-      updateHighlight(tool);
-    }
-    return;
-  }
-
   tool.lastHoverTile = location;
-  if (tool._isDragging) {
+  if (location && tool._isDragging) {
     applyBrush(tool, location);
   }
   updateHighlight(tool);
@@ -112,9 +99,14 @@ function finish(tool: SelectionTool): void {
 }
 
 function toTile(args: ToolEventArgs): CoordsXY | undefined {
-  if (!args.mapCoords)
+  if (!args.mapCoords || args.tileElementIndex === undefined)
     return undefined;
-  return MapUtilities.toTileCoords(args.mapCoords);
+  const tile = MapUtilities.toTileCoords(args.mapCoords);
+  return isOnMap(tile) ? tile : undefined;
+}
+
+function isOnMap(tile: CoordsXY): boolean {
+  return tile.x >= 0 && tile.x < map.size.x && tile.y >= 0 && tile.y < map.size.y;
 }
 
 function applyBrush(tool: SelectionTool, center: CoordsXY): void {
@@ -179,7 +171,10 @@ function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
   for (let dy = -radius; dy <= radius; dy++) {
     for (let dx = -radius; dx <= radius; dx++) {
       if ((dx * dx) + (dy * dy) <= radius * radius) {
-        tiles.push({ x: center.x + dx, y: center.y + dy });
+        const tile = { x: center.x + dx, y: center.y + dy };
+        if (isOnMap(tile)) {
+          tiles.push(tile);
+        }
       }
     }
   }
