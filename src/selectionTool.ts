@@ -2,14 +2,20 @@ import { MapUtilities } from "./helpers/mapUtilities";
 import Palette from "./palettes/Palette";
 import fillSelectionWithScenery from "./services/selectionFiller";
 
+export type BrushMode = "add" | "remove";
+
 export class SelectionTool {
   _isDragging = false;
-  _isAddingToSelection = true;
   _selection: CoordsXY[] = [];
+  readonly selectionKeys = new Set<string>();
+  lastHoverTile: CoordsXY | undefined = undefined;
+  private isCancelling = false;
 
   constructor(
     readonly name: string,
-    readonly cursor: CursorType) {
+    readonly cursor: CursorType,
+    readonly getBrushSize: () => number,
+    readonly getBrushMode: () => BrushMode) {
   }
 
   activate(): void {
@@ -24,7 +30,8 @@ export class SelectionTool {
       filter: ["terrain"],
       onDown: a => down(this, a),
       onUp: a => up(this, a),
-      onMove: a => move(this, a)
+      onMove: a => move(this, a),
+      onFinish: () => finish(this)
     });
   }
 
@@ -33,12 +40,26 @@ export class SelectionTool {
     this.cancel();
   }
 
+  refreshPreview(): void {
+    if (!this._isDragging) {
+      updateHighlight(this);
+    }
+  }
+
   cancel(): void {
+    if (this.isCancelling)
+      return;
+    this.isCancelling = true;
     this._isDragging = false;
     this._selection = [];
+    this.selectionKeys.clear();
+    this.lastHoverTile = undefined;
     ui.tileSelection.tiles = [];
     toggleGridOverlay(false);
-    ui.tool?.cancel();
+    if (ui.tool?.id === this.name) {
+      ui.tool.cancel();
+    }
+    this.isCancelling = false;
     if (this.onCancel)
       this.onCancel();
   }
@@ -47,64 +68,126 @@ export class SelectionTool {
 }
 
 function down(tool: SelectionTool, args: ToolEventArgs): void {
-  if (!args.mapCoords)
+  const location = toTile(args);
+  if (!location) {
+    tool._isDragging = true;
     return;
+  }
 
-  const location = MapUtilities.toTileCoords(args.mapCoords);
-  if (!location)
-    return;
-
-  // Click a selected tile to de-select
-  tool._isAddingToSelection = !isSelected(tool._selection, location);
   tool._isDragging = true;
-  tool._selection = toggleTile(tool._selection, location, tool._isAddingToSelection);
+  tool.lastHoverTile = location;
+  applyBrush(tool, location);
+  updateHighlight(tool);
 }
 
-function up(tool: SelectionTool, args: ToolEventArgs): void {
-  if (!args.mapCoords)
-    return;
-
-  const location = MapUtilities.toTileCoords(args.mapCoords);
-  if (!location)
-    return;
-
+function up(tool: SelectionTool, _args: ToolEventArgs): void {
+  const location = toTile(_args);
   tool._isDragging = false;
+  if (location) {
+    tool.lastHoverTile = location;
+  }
+  updateHighlight(tool);
 }
 
 function move(tool: SelectionTool, args: ToolEventArgs): void {
-  if (!args.mapCoords)
+  const location = toTile(args);
+  if (!location) {
+    if (!tool._isDragging && tool.lastHoverTile) {
+      tool.lastHoverTile = undefined;
+      updateHighlight(tool);
+    }
     return;
-
-  if (!tool._isDragging || !tool._selection)
-    return;
-
-  const location = MapUtilities.toTileCoords(args.mapCoords);
-  tool._selection = toggleTile(tool._selection, location, tool._isAddingToSelection);
-}
-
-function toggleTile(collection: CoordsXY[], location: CoordsXY, isAdding: boolean): CoordsXY[] {
-  if (isAdding) {
-    collection = addIfNotExists(collection, location);
-  } else {
-    collection = remove(collection, location);
   }
-  ui.tileSelection.tiles = collection.map(c => MapUtilities.toMapCoords(c));
-  return collection;
+
+  tool.lastHoverTile = location;
+  if (tool._isDragging) {
+    applyBrush(tool, location);
+  }
+  updateHighlight(tool);
 }
 
-function addIfNotExists(collection: CoordsXY[], location: CoordsXY): CoordsXY[] {
-  if (isSelected(collection, location))
-    return collection;
-  collection.push(location);
-  return collection;
+function finish(tool: SelectionTool): void {
+  // Tool was cancelled externally (e.g. Escape or another tool). Clean up highlight, overlay, and UI state.
+  tool.cancel();
 }
 
-function remove(collection: CoordsXY[], location: CoordsXY): CoordsXY[] {
-  return collection.filter(i => !(i.x === location.x && i.y === location.y));
+function toTile(args: ToolEventArgs): CoordsXY | undefined {
+  if (!args.mapCoords)
+    return undefined;
+  return MapUtilities.toTileCoords(args.mapCoords);
 }
 
-function isSelected(collection: CoordsXY[], location: CoordsXY) {
-  return collection.some(l => l.x === location.x && l.y === location.y);
+function applyBrush(tool: SelectionTool, center: CoordsXY): void {
+  const tiles = getBrushTiles(center, tool.getBrushSize());
+  const mode = tool.getBrushMode();
+
+  if (mode === "add") {
+    for (const tile of tiles) {
+      const key = tileKey(tile);
+      if (tool.selectionKeys.has(key))
+        continue;
+      tool.selectionKeys.add(key);
+      tool._selection.push(tile);
+    }
+  } else {
+    const removeKeys = new Set<string>();
+    for (const tile of tiles) {
+      const key = tileKey(tile);
+      if (tool.selectionKeys.has(key)) {
+        removeKeys.add(key);
+        tool.selectionKeys.delete(key);
+      }
+    }
+    if (removeKeys.size > 0) {
+      tool._selection = tool._selection.filter(t => !removeKeys.has(tileKey(t)));
+    }
+  }
+}
+
+function updateHighlight(tool: SelectionTool): void {
+  ui.tileSelection.tiles = getPreviewTiles(tool).map(c => MapUtilities.toMapCoords(c));
+}
+
+function getPreviewTiles(tool: SelectionTool): CoordsXY[] {
+  const center = tool.lastHoverTile;
+  if (!center)
+    return tool._selection;
+
+  const brush = getBrushTiles(center, tool.getBrushSize());
+  const mode = tool.getBrushMode();
+
+  if (mode === "add") {
+    const preview: CoordsXY[] = tool._selection.slice();
+    const seen = new Set<string>(tool.selectionKeys);
+    for (const tile of brush) {
+      const key = tileKey(tile);
+      if (seen.has(key))
+        continue;
+      seen.add(key);
+      preview.push(tile);
+    }
+    return preview;
+  }
+
+  const removeKeys = new Set<string>(brush.map(tileKey));
+  return tool._selection.filter(t => !removeKeys.has(tileKey(t)));
+}
+
+function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
+  const radius = Math.max(0, Math.floor(size) - 1);
+  const tiles: CoordsXY[] = [];
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if ((dx * dx) + (dy * dy) <= radius * radius) {
+        tiles.push({ x: center.x + dx, y: center.y + dy });
+      }
+    }
+  }
+  return tiles;
+}
+
+function tileKey(tile: CoordsXY): string {
+  return `${tile.x},${tile.y}`;
 }
 
 const viewportFlagGridlines = (1 << 7);
