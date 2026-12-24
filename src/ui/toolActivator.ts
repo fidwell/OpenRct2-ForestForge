@@ -1,21 +1,24 @@
-import { button, dropdown } from "openrct2-flexui";
-import { SelectionTool } from "../selectionTool";
+import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
+import { BrushMode, SelectionTool } from "../selectionTool";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
-import { store } from "openrct2-flexui";
 
 export class ToolActivator extends WindowTab {
   private activeTool: SelectionTool | undefined = undefined;
   private isActivated = false;
   private readonly buttonText = store<string>("Activate tool");
+  private readonly brushSize = store<number>(1);
+  private readonly brushMode = store<BrushMode>("add");
+  private readonly addModePressed = store<boolean>(true);
+  private readonly removeModePressed = store<boolean>(false);
   private readonly model: PaletteSelectionModel;
 
   constructor(model: PaletteSelectionModel) {
     super();
     this.model = model;
     this.image = "scenery_trees";
-    this.width = 200;
-    this.height = 140;
+    this.width = 220;
+    this.height = 172;
     this.content = [
       dropdown({
         items: this.model.names,
@@ -24,6 +27,38 @@ export class ToolActivator extends WindowTab {
           this.model.selectIndex(index);
         }
       }),
+      horizontal({
+        content: [
+          label({ text: "Brush size" }),
+          spinner({
+            value: this.brushSize,
+            minimum: 1,
+            maximum: 25,
+            step: 1,
+            onChange: (value: number) => {
+              this.brushSize.set(Math.max(1, Math.floor(value)));
+              this.activeTool?.refreshPreview();
+            }
+          })
+        ]
+      }),
+      horizontal({
+        content: [
+          label({ text: "Mode" }),
+          button({
+            height: 18,
+            text: "Add",
+            isPressed: this.addModePressed,
+            onClick: () => this.setBrushMode("add")
+          }),
+          button({
+            height: 18,
+            text: "Remove",
+            isPressed: this.removeModePressed,
+            onClick: () => this.setBrushMode("remove")
+          })
+        ]
+      }),
       button({
         text: this.buttonText,
         height: "28px",
@@ -31,7 +66,7 @@ export class ToolActivator extends WindowTab {
           if (this.isActivated) {
             this.cancelActiveTool();
           } else {
-            this.activeTool = new SelectionTool("forestForge", "tree_down");
+            this.activeTool = new SelectionTool("forestForge", "tree_down", () => this.brushSize.get(), () => this.brushMode.get());
             this.activeTool.onCancel = () => this.cancel();
             this.activeTool.activate();
             this.buttonText.set("Cancel");
@@ -53,6 +88,13 @@ export class ToolActivator extends WindowTab {
         }
       })
     ];
+  }
+
+  private setBrushMode(mode: BrushMode): void {
+    this.brushMode.set(mode);
+    this.addModePressed.set(mode === "add");
+    this.removeModePressed.set(mode === "remove");
+    this.activeTool?.refreshPreview();
   }
 
   public cancelActiveTool(): void {
