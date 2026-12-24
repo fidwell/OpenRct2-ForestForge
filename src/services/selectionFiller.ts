@@ -7,6 +7,7 @@ import * as logger from "../services/logger";
 const fullTileFlag = 1 << 0;
 const recentHistoryLength = 8;
 const maxLoggedPlacementErrors = 5;
+const fringeWidth = 2.5;
 
 interface PlacementOption {
   readonly key: string;
@@ -37,6 +38,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
   }
 
   const selectionKeys = new Set(selection.map(MapUtilities.tileKey));
+  const boundaryDepths = computeBoundaryDepths(selection, selectionKeys);
   const placedKeys = new Map<string, string[]>();
   const recentKeys: string[] = [];
   const minHeight = fullTile.length > 0 ? Math.min(...fullTile.map(o => o.effectiveHeight)) : 0;
@@ -86,12 +88,14 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
     }
     const baseHeight = surfaces[0].baseHeight;
     const density = MapUtilities.numberOfSelectedNeighbors(location, selectionKeys) / 8;
+    const depth = boundaryDepths.get(MapUtilities.tileKey(location)) ?? fringeWidth;
+    const edgeFactor = clamp(1 - depth / fringeWidth);
     const nearbyKeys = [MapUtilities.tileKey(location), ...MapUtilities.neighborTiles(location).map(MapUtilities.tileKey)];
     const fullTileChance = fullTile.length === 0
       ? 0
       : quarterTile.length === 0
         ? 1
-        : 0.08 + density * 0.62;
+        : (0.08 + density * 0.55) * (1 - 0.85 * edgeFactor * density);
 
     if (randomFloat() < fullTileChance) {
       // Bias toward taller objects in denser areas without locking into a narrow height band,
@@ -104,7 +108,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
       record(location, option);
     } else {
       const neighborCounts = MapUtilities.quadrantNeighborCounts(location, selectionKeys);
-      for (const quadrant of chooseQuadrants(neighborCounts, density)) {
+      for (const quadrant of chooseQuadrants(neighborCounts, density, edgeFactor)) {
         const option = pick(quarterTile, o => varietyMultiplier(nearbyKeys, o));
         placeObject(location, baseHeight, option, quadrant, () => onPlacementError(location, option));
         record(location, option);
@@ -173,12 +177,42 @@ function pickWeighted(options: PlacementOption[], weights: number[]): PlacementO
   return options[options.length - 1];
 }
 
-function chooseQuadrants(neighborCounts: number[], density: number): number[] {
-  const count = Math.round(clamp(1 + density * 3 + (randomFloat() - 0.5) * 1.5, 1, 4));
-  // Favor quadrants bordering selected tiles for continuity, while still allowing
-  // outward quadrants so edges are feathered with small scenery.
+// Breadth-first erosion from the selection's outer boundary inward. Depth 0 tiles touch
+// unselected space; higher depths are progressively deeper inside the selection.
+function computeBoundaryDepths(selection: CoordsXY[], selectionKeys: Set<string>): Map<string, number> {
+  const depths = new Map<string, number>();
+  const queue: CoordsXY[] = [];
+
+  for (const tile of selection) {
+    if (MapUtilities.neighborTiles(tile).some(neighbor => !selectionKeys.has(MapUtilities.tileKey(neighbor)))) {
+      depths.set(MapUtilities.tileKey(tile), 0);
+      queue.push(tile);
+    }
+  }
+
+  for (let i = 0; i < queue.length; i++) {
+    const tile = queue[i];
+    const nextDepth = (depths.get(MapUtilities.tileKey(tile)) ?? 0) + 1;
+    for (const neighbor of MapUtilities.neighborTiles(tile)) {
+      const neighborKey = MapUtilities.tileKey(neighbor);
+      if (selectionKeys.has(neighborKey) && !depths.has(neighborKey)) {
+        depths.set(neighborKey, nextDepth);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return depths;
+}
+
+function chooseQuadrants(neighborCounts: number[], density: number, edgeFactor: number): number[] {
+  const count = Math.round(clamp(1 + density * 2.2 + edgeFactor * 1.1 + (randomFloat() - 0.5) * 1.2, 1, 4));
+  // Inside, favor quadrants bordering selected tiles for continuity. Near the outer
+  // boundary, favor outward quadrants so small scenery forms a visible fringe.
   return [0, 1, 2, 3]
-    .map(quadrant => ({ quadrant, score: (0.35 + neighborCounts[quadrant] * 0.55) * (0.5 + randomFloat()) }))
+    .map(quadrant => ({
+      quadrant,
+      score: (0.6 + neighborCounts[quadrant] * 0.25 + edgeFactor * (3 - neighborCounts[quadrant]) * 0.5) * (0.6 + randomFloat())
+    }))
     .sort((a, b) => b.score - a.score)
     .slice(0, count)
     .map(entry => entry.quadrant);
