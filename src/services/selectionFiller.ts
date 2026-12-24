@@ -4,55 +4,143 @@ import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
 import * as logger from "../services/logger";
 
-export default function fillSelectionWithScenery(selection: CoordsXY[], palette: Palette) {
+const fullTileFlag = 1 << 0;
+const recentHistoryLength = 8;
+const maxLoggedPlacementErrors = 5;
+
+interface PlacementOption {
+  readonly key: string;
+  readonly desc: SceneryDesc;
+  readonly object: SmallSceneryObject;
+  readonly effectiveHeight: number;
+  readonly weight: number;
+}
+
+export default function fillSelectionWithScenery(selection: CoordsXY[], palette: Palette): void {
+  if (selection.length === 0)
+    return;
+
   const allScenery = objectManager.getAllObjects("small_scenery");
+  const { fullTile: resolvedFullTile, quarterTile: resolvedQuarterTile } = resolveOptions(palette, allScenery);
+  const fullTile = usableOptions(resolvedFullTile);
+  const quarterTile = usableOptions(resolvedQuarterTile);
 
-  const fullTileScenery: SceneryDesc[] = [];
-  const quarterTileScenery: SceneryDesc[] = [];
-  palette.objects.forEach(sceneryDesc => {
-    sceneryDesc.object = getSceneryObject(sceneryDesc, allScenery);
-  });
-
-  palette.objects.forEach(sceneryDesc => {
-    if (sceneryDesc.object === undefined)
-      return;
-
-    if (isFullTile(sceneryDesc.object)) {
-      fullTileScenery.push(sceneryDesc);
-    } else {
-      quarterTileScenery.push(sceneryDesc);
-    }
-  });
-  fullTileScenery.sort((a, b) => effectiveHeight(a) - effectiveHeight(b));
+  if (fullTile.length === 0 && quarterTile.length === 0) {
+    ui.showError("ForestForge", resolvedFullTile.length + resolvedQuarterTile.length === 0
+      ? "No foliage could be placed."
+      : "Invalid weights for foliage selection.");
+    return;
+  }
 
   if (!cheats.disableClearanceChecks) {
     logger.warning("Clearance checks are on. Some objects might not be able to be placed.");
   }
 
-  selection.forEach((location: CoordsXY) => {
+  const selectionKeys = new Set(selection.map(MapUtilities.tileKey));
+  const placedKeys = new Map<string, string[]>();
+  const recentKeys: string[] = [];
+  const minHeight = fullTile.length > 0 ? Math.min(...fullTile.map(o => o.effectiveHeight)) : 0;
+  const maxHeight = fullTile.length > 0 ? Math.max(...fullTile.map(o => o.effectiveHeight)) : 0;
+  const heightSpread = Math.max(1, maxHeight - minHeight);
+  const heightSigma = Math.max(1.5, heightSpread * 0.4);
+  let placementErrors = 0;
+
+  const varietyMultiplier = (nearbyKeys: string[], option: PlacementOption): number => {
+    let multiplier = 1;
+    if (nearbyKeys.some(key => placedKeys.get(key)?.includes(option.key)))
+      multiplier *= 0.25;
+    if (recentKeys.includes(option.key))
+      multiplier *= 0.35;
+    return multiplier;
+  };
+
+  const pick = (options: PlacementOption[], multiplier: (option: PlacementOption) => number): PlacementOption =>
+    pickWeighted(options, options.map(o => o.weight * multiplier(o)));
+
+  const record = (location: CoordsXY, option: PlacementOption): void => {
+    const key = MapUtilities.tileKey(location);
+    const keys = placedKeys.get(key);
+    if (keys)
+      keys.push(option.key);
+    else
+      placedKeys.set(key, [option.key]);
+
+    recentKeys.push(option.key);
+    if (recentKeys.length > recentHistoryLength)
+      recentKeys.shift();
+  };
+
+  const onPlacementError = (location: CoordsXY, option: PlacementOption): void => {
+    placementErrors++;
+    if (placementErrors <= maxLoggedPlacementErrors) {
+      logger.error(`Couldn't place object ${simplify(option.object.identifier)} at ${location.x},${location.y} with vertical offset ${option.desc.verticalOffset}.`);
+    }
+  };
+
+  for (const location of selection) {
     const tileHere = map.getTile(location.x, location.y);
     const surfaces = tileHere.elements.filter(e => e.type === "surface");
     if (surfaces.length !== 1) {
       logger.error("Found either no surfaces or more than one.");
-      return;
+      continue;
     }
     const baseHeight = surfaces[0].baseHeight;
-    const numberOfSelectedNeighbors = MapUtilities.numberOfSelectedNeighbors(tileHere, selection);
+    const density = MapUtilities.numberOfSelectedNeighbors(location, selectionKeys) / 8;
+    const nearbyKeys = [MapUtilities.tileKey(location), ...MapUtilities.neighborTiles(location).map(MapUtilities.tileKey)];
+    const fullTileChance = fullTile.length === 0
+      ? 0
+      : quarterTile.length === 0
+        ? 1
+        : 0.08 + density * 0.62;
 
-    if (numberOfSelectedNeighbors <= 4) {
-      MapUtilities.neighboredCorners(location, selection).forEach((quadrant: number) => {
-        const treeHere = getObject(quarterTileScenery, max => context.getRandom(0, max));
-        if (treeHere !== undefined) {
-          placeObject(location, baseHeight, treeHere, quadrant)
-        }
-      });
+    if (randomFloat() < fullTileChance) {
+      // Bias toward taller objects in denser areas without locking into a narrow height band,
+      // and keep palette weights and local variety in play.
+      const targetHeight = minHeight + density * heightSpread;
+      const option = pick(fullTile, o =>
+        heightMultiplier(o.effectiveHeight, targetHeight, heightSigma) * varietyMultiplier(nearbyKeys, o)
+      );
+      placeObject(location, baseHeight, option, 0, () => onPlacementError(location, option));
+      record(location, option);
     } else {
-      const treeHere = getHeightBiasedObject(fullTileScenery, numberOfSelectedNeighbors);
-      if (treeHere !== undefined) {
-        placeObject(location, baseHeight, treeHere, 0);
+      const neighborCounts = MapUtilities.quadrantNeighborCounts(location, selectionKeys);
+      for (const quadrant of chooseQuadrants(neighborCounts, density)) {
+        const option = pick(quarterTile, o => varietyMultiplier(nearbyKeys, o));
+        placeObject(location, baseHeight, option, quadrant, () => onPlacementError(location, option));
+        record(location, option);
       }
     }
-  });
+  }
+
+  if (placementErrors > maxLoggedPlacementErrors) {
+    logger.warning(`${placementErrors - maxLoggedPlacementErrors} more placements failed.`);
+  }
+}
+
+function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[]): { fullTile: PlacementOption[]; quarterTile: PlacementOption[] } {
+  const fullTile: PlacementOption[] = [];
+  const quarterTile: PlacementOption[] = [];
+
+  for (const desc of palette.objects) {
+    const object = getSceneryObject(desc, allScenery);
+    if (object === undefined)
+      continue;
+
+    const verticalOffset = desc.verticalOffset ?? 0;
+    const option: PlacementOption = {
+      key: `${object.identifier}|${desc.primaryColour ?? -1}|${verticalOffset}`,
+      desc,
+      object,
+      effectiveHeight: (object.height >> 3) - verticalOffset,
+      weight: Math.max(0, desc.weight)
+    };
+    (isFullTile(object) ? fullTile : quarterTile).push(option);
+  }
+  return { fullTile, quarterTile };
+}
+
+function usableOptions(options: PlacementOption[]): PlacementOption[] {
+  return options.filter(option => option.weight > 0);
 }
 
 function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]): SmallSceneryObject | undefined {
@@ -68,60 +156,53 @@ function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]
 }
 
 function isFullTile(obj: SmallSceneryObject | undefined): boolean {
-  return obj === undefined ? false : (obj.flags & 0x01) === 1;
+  return obj === undefined ? false : (obj.flags & fullTileFlag) !== 0;
 }
 
-function getObject(list: SceneryDesc[], randomGenerator: (max: number) => number): SceneryDesc | undefined {
-  if (list.length === 0) {
-    ui.showError("ForestForge", "No foliage could be placed.");
-    return undefined;
+function pickWeighted(options: PlacementOption[], weights: number[]): PlacementOption {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0)
+    return options[0];
+
+  let value = randomFloat() * total;
+  for (let i = 0; i < options.length; i++) {
+    value -= weights[i];
+    if (value < 0)
+      return options[i];
   }
-
-  const weights = list.map(i => i.weight);
-  const totalOfWeights = weights.reduce((a, b) => a + b, 0);
-
-  if (totalOfWeights <= 0) {
-    ui.showError("ForestForge", "Invalid weights for foliage selection.");
-    return list[0];
-  }
-
-  let randomValue = randomGenerator(totalOfWeights);
-  for (let i = 0; i < list.length; i++) {
-    if (randomValue < list[i].weight) {
-      return list[i];
-    }
-    randomValue -= list[i].weight;
-  }
-
-  return list[list.length - 1];
+  return options[options.length - 1];
 }
 
-function getHeightBiasedObject(list: SceneryDesc[], numberOfSelectedNeighbors: number): SceneryDesc | undefined {
-  if (list.length === 0) {
-    ui.showError("ForestForge", "No foliage could be placed.");
-    return undefined;
-  }
+function chooseQuadrants(neighborCounts: number[], density: number): number[] {
+  const count = Math.round(clamp(1 + density * 3 + (randomFloat() - 0.5) * 1.5, 1, 4));
+  // Favor quadrants bordering selected tiles for continuity, while still allowing
+  // outward quadrants so edges are feathered with small scenery.
+  return [0, 1, 2, 3]
+    .map(quadrant => ({ quadrant, score: (0.35 + neighborCounts[quadrant] * 0.55) * (0.5 + randomFloat()) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, count)
+    .map(entry => entry.quadrant);
+}
 
-  // Select a full-tile object by height rank (list is sorted by effective height).
-  // Denser selections bias toward taller objects.
-  const mean = ((numberOfSelectedNeighbors - 6.5) / 4) * list.length;
-  const index = Math.floor(clamp(gaussianRandom(mean, 2), 0, list.length - 1));
-  return list[index];
+function heightMultiplier(height: number, targetHeight: number, sigma: number): number {
+  const diff = height - targetHeight;
+  return 0.2 + 0.8 * Math.exp(-(diff * diff) / (2 * sigma * sigma));
 }
 
 function placeObject(
   location: CoordsXY,
   baseHeight: number,
-  sceneryDesc: SceneryDesc,
-  quadrant: number) {
+  option: PlacementOption,
+  quadrant: number,
+  onError: () => void) {
   const args = <SmallSceneryPlaceArgs>{
     x: location.x << 5,
     y: location.y << 5,
-    z: (baseHeight - (sceneryDesc.verticalOffset ?? 0)) << 3,
+    z: (baseHeight - (option.desc.verticalOffset ?? 0)) << 3,
     direction: context.getRandom(0, 4),
-    object: sceneryDesc.object?.index,
+    object: option.object.index,
     quadrant: quadrant,
-    primaryColour: sceneryDesc.primaryColour ?? 0,
+    primaryColour: option.desc.primaryColour ?? 0,
     secondaryColour: 0,
     tertiaryColour: 0
   };
@@ -130,27 +211,16 @@ function placeObject(
     if (result.error === undefined || result.error === 0) {
       context.executeAction("smallsceneryplace", args);
     } else {
-      logger.error(`Couldn't place object ${simplify(sceneryDesc.object?.identifier ?? "")} at ${location.x},${location.y} with vertical offset ${sceneryDesc.verticalOffset}.`);
+      onError();
     }
   });
 }
 
-function effectiveHeight(scenery: SceneryDesc): number {
-  return ((scenery.object?.height ?? 0) >> 3) - (scenery.verticalOffset ?? 0);
-}
-
-function gaussianRandom(mean: number = 0, stdDev: number = 1): number {
-  const u = 1 - randomFloat();
-  const v = randomFloat();
-  const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-  return z * stdDev + mean;
-}
-
-function clamp(value: number, min: number = 0, max: number = 1) {
+function clamp(value: number, min: number = 0, max: number = 1): number {
   return value < min ? min : value > max ? max : value;
 }
 
-function randomFloat() {
-  const max = 65536;
-  return context.getRandom(0, max) / max;
+function randomFloat(): number {
+  const resolution = 65536;
+  return context.getRandom(0, resolution) / (resolution + 1);
 }
