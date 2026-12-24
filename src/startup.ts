@@ -15,8 +15,8 @@ const tabs = [
 
 const pluginWindow = tabwindow({
   title: "Forest Forge",
-  width: 0,
-  height: 0,
+  width: tabs[0].width,
+  height: tabs[0].height,
   tabs: tabs.map(t => t.asTab()),
   onClose: () => {
     isWindowOpen = false;

@@ -18,7 +18,7 @@ export class ToolActivator extends WindowTab {
     this.model = model;
     this.image = "scenery_trees";
     this.width = 220;
-    this.height = 210;
+    this.height = 172;
     this.content = [
       dropdown({
         items: this.model.names,
@@ -46,13 +46,13 @@ export class ToolActivator extends WindowTab {
         content: [
           label({ text: "Mode" }),
           button({
-            height: 20,
+            height: 18,
             text: "Add",
             isPressed: this.addModePressed,
             onClick: () => this.setBrushMode("add")
           }),
           button({
-            height: 20,
+            height: 18,
             text: "Remove",
             isPressed: this.removeModePressed,
             onClick: () => this.setBrushMode("remove")
