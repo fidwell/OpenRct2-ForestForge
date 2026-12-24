@@ -115,7 +115,7 @@ function applyBrush(tool: SelectionTool, center: CoordsXY): void {
 
   if (mode === "add") {
     for (const tile of tiles) {
-      const key = tileKey(tile);
+      const key = MapUtilities.tileKey(tile);
       if (tool.selectionKeys.has(key))
         continue;
       tool.selectionKeys.add(key);
@@ -124,14 +124,14 @@ function applyBrush(tool: SelectionTool, center: CoordsXY): void {
   } else {
     const removeKeys = new Set<string>();
     for (const tile of tiles) {
-      const key = tileKey(tile);
+      const key = MapUtilities.tileKey(tile);
       if (tool.selectionKeys.has(key)) {
         removeKeys.add(key);
         tool.selectionKeys.delete(key);
       }
     }
     if (removeKeys.size > 0) {
-      tool._selection = tool._selection.filter(t => !removeKeys.has(tileKey(t)));
+      tool._selection = tool._selection.filter(t => !removeKeys.has(MapUtilities.tileKey(t)));
     }
   }
 }
@@ -152,7 +152,7 @@ function getPreviewTiles(tool: SelectionTool): CoordsXY[] {
     const preview: CoordsXY[] = tool._selection.slice();
     const seen = new Set<string>(tool.selectionKeys);
     for (const tile of brush) {
-      const key = tileKey(tile);
+      const key = MapUtilities.tileKey(tile);
       if (seen.has(key))
         continue;
       seen.add(key);
@@ -161,8 +161,8 @@ function getPreviewTiles(tool: SelectionTool): CoordsXY[] {
     return preview;
   }
 
-  const removeKeys = new Set<string>(brush.map(tileKey));
-  return tool._selection.filter(t => !removeKeys.has(tileKey(t)));
+  const removeKeys = new Set<string>(brush.map(MapUtilities.tileKey));
+  return tool._selection.filter(t => !removeKeys.has(MapUtilities.tileKey(t)));
 }
 
 function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
@@ -179,10 +179,6 @@ function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
     }
   }
   return tiles;
-}
-
-function tileKey(tile: CoordsXY): string {
-  return `${tile.x},${tile.y}`;
 }
 
 const viewportFlagGridlines = (1 << 7);

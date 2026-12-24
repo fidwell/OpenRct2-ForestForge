@@ -1,4 +1,8 @@
 export abstract class MapUtilities {
+  public static tileKey(tile: CoordsXY): string {
+    return `${tile.x},${tile.y}`;
+  }
+
   public static toTileCoords(coord: CoordsXY): CoordsXY {
     return {
       x: coord.x >> 5,
@@ -13,76 +17,35 @@ export abstract class MapUtilities {
     };
   }
 
-  public static numberOfSelectedNeighbors(tile: CoordsXY, selection: CoordsXY[]): number {
-    return MapUtilities.neighborsOf(tile).filter(s => MapUtilities.contains(s, selection)).length;
+  public static neighborTiles(tile: CoordsXY): CoordsXY[] {
+    const neighbors: CoordsXY[] = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0)
+          continue;
+        neighbors.push({ x: tile.x + dx, y: tile.y + dy });
+      }
+    }
+    return neighbors;
   }
 
-  // Quadrants
-  // 0: Towards 0,0
-  // 1: Towards 0,∞
-  // 2: Towards ∞,∞
-  // 3: Towards ∞,0
-  public static neighboredCorners(tile: CoordsXY, selection: CoordsXY[]): number[] {
-    const result: number[] = [];
-
-    // Quadrant 0
-    if (
-      this.contains(<CoordsXY>{ x: tile.x - 1, y: tile.y }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x, y: tile.y - 1 }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x - 1, y: tile.y - 1 }, selection)
-    ) {
-      result.push(0);
-    }
-
-    // Quadrant 1
-    if (
-      this.contains(<CoordsXY>{ x: tile.x - 1, y: tile.y }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x, y: tile.y + 1 }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x - 1, y: tile.y + 1 }, selection)
-    ) {
-      result.push(1);
-    }
-
-    // Quadrant 2
-    if (
-      this.contains(<CoordsXY>{ x: tile.x + 1, y: tile.y }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x, y: tile.y + 1 }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x + 1, y: tile.y + 1 }, selection)
-    ) {
-      result.push(2);
-    }
-
-    // Quadrant 3
-    if (
-      this.contains(<CoordsXY>{ x: tile.x + 1, y: tile.y }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x, y: tile.y - 1 }, selection) ||
-      this.contains(<CoordsXY>{ x: tile.x + 1, y: tile.y - 1 }, selection)
-    ) {
-      result.push(3);
-    }
-
-    if (result.length === 0) {
-      // No neighbors; pick at random
-      result.push(context.getRandom(0, 4));
-    }
-
-    return result;
+  public static numberOfSelectedNeighbors(tile: CoordsXY, selectionKeys: Set<string>): number {
+    return MapUtilities.neighborTiles(tile)
+      .filter(t => selectionKeys.has(MapUtilities.tileKey(t)))
+      .length;
   }
 
-  private static contains(tile: CoordsXY, selection: CoordsXY[]): boolean {
-    return selection.some(c => c.x === tile.x && c.y === tile.y);
-  }
-
-  private static neighborsOf(tile: CoordsXY): CoordsXY[] {
-    return [
-      <CoordsXY>{ x: tile.x - 1, y: tile.y - 1 },
-      <CoordsXY>{ x: tile.x, y: tile.y - 1 },
-      <CoordsXY>{ x: tile.x + 1, y: tile.y - 1 },
-      <CoordsXY>{ x: tile.x - 1, y: tile.y },
-      <CoordsXY>{ x: tile.x + 1, y: tile.y },
-      <CoordsXY>{ x: tile.x - 1, y: tile.y + 1 },
-      <CoordsXY>{ x: tile.x, y: tile.y + 1 },
-      <CoordsXY>{ x: tile.x + 1, y: tile.y + 1 }
+  // Quadrant neighbor counts: how many of the 3 tiles touching each quadrant are selected.
+  // Quadrants: 0 towards (0,0), 1 towards (0,∞), 2 towards (∞,∞), 3 towards (∞,0).
+  public static quadrantNeighborCounts(tile: CoordsXY, selectionKeys: Set<string>): number[] {
+    const quadrantOffsets: [number, number][][] = [
+      [[-1, -1], [-1, 0], [0, -1]],
+      [[-1, 0], [-1, 1], [0, 1]],
+      [[1, 0], [0, 1], [1, 1]],
+      [[1, 0], [0, -1], [1, -1]]
     ];
+    return quadrantOffsets.map(offsets =>
+      offsets.filter(([dx, dy]) => selectionKeys.has(MapUtilities.tileKey({ x: tile.x + dx, y: tile.y + dy }))).length
+    );
   }
 }
