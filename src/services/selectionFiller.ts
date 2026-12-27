@@ -1,3 +1,4 @@
+import { Colour } from "openrct2-flexui";
 import simplify from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
@@ -240,17 +241,23 @@ function placeObject(
   option: PlacementOption,
   quadrant: number,
   onError: () => void) {
+  const mapCoords = MapUtilities.toMapCoords(location);
   const args = <SmallSceneryPlaceArgs>{
-    x: location.x << 5,
-    y: location.y << 5,
+    x: mapCoords.x,
+    y: mapCoords.y,
     z: (baseHeight - (option.desc.verticalOffset ?? 0)) << 3,
     direction: context.getRandom(0, 4),
     object: option.object.index,
     quadrant: quadrant,
-    primaryColour: option.desc.primaryColour ?? 0,
+    primaryColour: option.desc.primaryColour ?? Colour.Invisible,
     secondaryColour: 0,
     tertiaryColour: 0
   };
+
+  // Don't write on a tile that already has stuff
+  const tileHere = map.getTile(location.x, location.y);
+  if (tileHere.elements.filter(e => e.type !== "surface").length > 0)
+    return;
 
   context.queryAction("smallsceneryplace", args, (result: GameActionResult) => {
     if (result.error === undefined || result.error === 0) {
