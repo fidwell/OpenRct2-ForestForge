@@ -4,6 +4,7 @@ import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
+import { FillSettings } from "../selectionTool";
 import * as logger from "../services/logger";
 
 const fullTileFlag = 1 << 0;
@@ -19,12 +20,12 @@ interface PlacementOption {
   readonly weight: number;
 }
 
-export default function fillSelectionWithScenery(selection: CoordsXY[], palette: Palette): void {
+export default function fillSelectionWithScenery(selection: CoordsXY[], settings: FillSettings): void {
   if (selection.length === 0)
     return;
 
   const allScenery = objectManager.getAllObjects("small_scenery");
-  const { fullTile: resolvedFullTile, quarterTile: resolvedQuarterTile } = resolveOptions(palette, allScenery);
+  const { fullTile: resolvedFullTile, quarterTile: resolvedQuarterTile } = resolveOptions(settings.palette, allScenery);
   const fullTile = usableOptions(resolvedFullTile);
   const quarterTile = usableOptions(resolvedQuarterTile);
 
@@ -84,6 +85,10 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
   };
 
   for (const location of selection) {
+    // Naive density implementation (for now)
+    if (context.getRandom(1, 10) > settings.density)
+      continue;
+
     const tileKey = MapUtilities.tileKey(location);
     const tileHere = map.getTile(location.x, location.y);
     const surfaces = tileHere.elements.filter(e => e.type === "surface");

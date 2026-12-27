@@ -1,5 +1,6 @@
 import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
-import { BrushMode, SelectionTool } from "../selectionTool";
+import { clamp } from "../helpers/mathUtilities";
+import { BrushMode, FillSettings, SelectionTool } from "../selectionTool";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
 
@@ -8,6 +9,7 @@ export class ToolActivator extends WindowTab {
   private isActivated = false;
   private readonly buttonText = store<string>("Activate tool");
   private readonly brushSize = store<number>(1);
+  private readonly density = store<number>(10);
   private readonly brushMode = store<BrushMode>("add");
   private readonly addModePressed = store<boolean>(true);
   private readonly removeModePressed = store<boolean>(false);
@@ -18,7 +20,7 @@ export class ToolActivator extends WindowTab {
     this.model = model;
     this.image = "scenery_trees";
     this.width = 220;
-    this.height = 172;
+    this.height = 190;
     this.content = [
       dropdown({
         items: this.model.names,
@@ -36,8 +38,22 @@ export class ToolActivator extends WindowTab {
             maximum: 25,
             step: 1,
             onChange: (value: number) => {
-              this.brushSize.set(Math.max(1, Math.floor(value)));
+              this.brushSize.set(clamp(Math.floor(value), 1, 25));
               this.activeTool?.refreshPreview();
+            }
+          })
+        ]
+      }),
+      horizontal({
+        content: [
+          label({ text: "Density" }),
+          spinner({
+            value: this.density,
+            minimum: 1,
+            maximum: 10,
+            step: 1,
+            onChange: (value: number) => {
+              this.density.set(clamp(Math.floor(value), 1, 10));
             }
           })
         ]
@@ -79,8 +95,9 @@ export class ToolActivator extends WindowTab {
         height: "28px",
         onClick: () => {
           const palette = this.model.getSelectedPalette();
-          if (palette) {
-            this.activeTool?.apply(palette);
+          const density = this.density.get();
+          if (palette && density) {
+            this.activeTool?.apply(new FillSettings(palette, density));
           }
           this.buttonText.set("Activate tool");
           this.isActivated = false;

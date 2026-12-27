@@ -4,6 +4,10 @@ import fillSelectionWithScenery from "./services/selectionFiller";
 
 export type BrushMode = "add" | "remove";
 
+export class FillSettings {
+  constructor(readonly palette: Palette, readonly density: number) { }
+}
+
 export class SelectionTool {
   _isDragging = false;
   _selection: CoordsXY[] = [];
@@ -31,12 +35,12 @@ export class SelectionTool {
       onDown: a => down(this, a),
       onUp: a => up(this, a),
       onMove: a => move(this, a),
-      onFinish: () => finish(this)
+      onFinish: () => this.cancel()
     });
   }
 
-  apply(palette: Palette): void {
-    fillSelectionWithScenery(this._selection, palette);
+  apply(settings: FillSettings): void {
+    fillSelectionWithScenery(this._selection, settings);
     this.cancel();
   }
 
@@ -91,11 +95,6 @@ function move(tool: SelectionTool, args: ToolEventArgs): void {
     applyBrush(tool, location);
   }
   updateHighlight(tool);
-}
-
-function finish(tool: SelectionTool): void {
-  // Tool was cancelled externally (e.g. Escape or another tool). Clean up highlight, overlay, and UI state.
-  tool.cancel();
 }
 
 function toTile(args: ToolEventArgs): CoordsXY | undefined {
