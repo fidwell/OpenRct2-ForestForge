@@ -41,6 +41,8 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
   const selectionKeys = new Set(selection.map(MapUtilities.tileKey));
   const boundaryDepths = computeBoundaryDepths(selection, selectionKeys);
   const placedKeys = new Map<string, string[]>();
+  const fullTileTiles = new Set<string>();
+  const usedQuadrants = new Map<string, Set<number>>();
   const recentKeys: string[] = [];
   const minHeight = fullTile.length > 0 ? Math.min(...fullTile.map(o => o.effectiveHeight)) : 0;
   const maxHeight = fullTile.length > 0 ? Math.max(...fullTile.map(o => o.effectiveHeight)) : 0;
@@ -81,6 +83,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
   };
 
   for (const location of selection) {
+    const tileKey = MapUtilities.tileKey(location);
     const tileHere = map.getTile(location.x, location.y);
     const surfaces = tileHere.elements.filter(e => e.type === "surface");
     if (surfaces.length !== 1) {
@@ -98,20 +101,28 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
         ? 1
         : (0.08 + density * 0.55) * (1 - 0.85 * edgeFactor * density);
 
-    if (randomFloat() < fullTileChance) {
+    if (!fullTileTiles.has(tileKey) && randomFloat() < fullTileChance) {
       const targetHeight = minHeight + density * heightSpread;
       const option = pick(fullTile, o =>
         heightMultiplier(o.effectiveHeight, targetHeight, heightSigma) * varietyMultiplier(nearbyKeys, o)
       );
       placeObject(location, baseHeight, option, 0, () => onPlacementError(location, option));
       record(location, option);
-    } else {
+      fullTileTiles.add(tileKey);
+    }
+
+    if (quarterTile.length > 0) {
       const neighborCounts = MapUtilities.quadrantNeighborCounts(location, selectionKeys);
+      const quadrantsUsedHere = usedQuadrants.get(tileKey) ?? new Set<number>();
       for (const quadrant of chooseQuadrants(neighborCounts, density, edgeFactor)) {
+        if (quadrantsUsedHere.has(quadrant))
+          continue;
+        quadrantsUsedHere.add(quadrant);
         const option = pick(quarterTile, o => varietyMultiplier(nearbyKeys, o));
         placeObject(location, baseHeight, option, quadrant, () => onPlacementError(location, option));
         record(location, option);
       }
+      usedQuadrants.set(tileKey, quadrantsUsedHere);
     }
   }
 
