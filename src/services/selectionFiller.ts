@@ -1,5 +1,6 @@
 import simplify from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
+import { clamp, randomFloat } from "../helpers/mathUtilities";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
 import * as logger from "../services/logger";
@@ -7,7 +8,7 @@ import * as logger from "../services/logger";
 const fullTileFlag = 1 << 0;
 const recentHistoryLength = 8;
 const maxLoggedPlacementErrors = 5;
-const fringeWidth = 2.5;
+const fringeWidth = 3;
 
 interface PlacementOption {
   readonly key: string;
@@ -98,8 +99,6 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], palette:
         : (0.08 + density * 0.55) * (1 - 0.85 * edgeFactor * density);
 
     if (randomFloat() < fullTileChance) {
-      // Bias toward taller objects in denser areas without locking into a narrow height band,
-      // and keep palette weights and local variety in play.
       const targetHeight = minHeight + density * heightSpread;
       const option = pick(fullTile, o =>
         heightMultiplier(o.effectiveHeight, targetHeight, heightSigma) * varietyMultiplier(nearbyKeys, o)
@@ -177,8 +176,9 @@ function pickWeighted(options: PlacementOption[], weights: number[]): PlacementO
   return options[options.length - 1];
 }
 
-// Breadth-first erosion from the selection's outer boundary inward. Depth 0 tiles touch
-// unselected space; higher depths are progressively deeper inside the selection.
+// Breadth-first erosion from the selection's outer boundary inward.
+// - Depth 0 tiles touch unselected space.
+// - Higher depths are deeper inside the selection.
 function computeBoundaryDepths(selection: CoordsXY[], selectionKeys: Set<string>): Map<string, number> {
   const depths = new Map<string, number>();
   const queue: CoordsXY[] = [];
@@ -248,13 +248,4 @@ function placeObject(
       onError();
     }
   });
-}
-
-function clamp(value: number, min: number = 0, max: number = 1): number {
-  return value < min ? min : value > max ? max : value;
-}
-
-function randomFloat(): number {
-  const resolution = 65536;
-  return context.getRandom(0, resolution) / (resolution + 1);
 }
