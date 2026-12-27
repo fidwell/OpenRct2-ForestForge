@@ -1,6 +1,6 @@
 import { coniferousForest } from "../presets/coniferousForest";
-import { defaultPalette } from "../presets/defaultPalette";
 import { desert } from "../presets/desert";
+import { mixedWoodland } from "../presets/mixedWoodland";
 import { pineForest } from "../presets/pineForest";
 import { snowyForest } from "../presets/snowyForest";
 import { swamp } from "../presets/swamp";
@@ -10,7 +10,7 @@ import Palette from "./Palette";
 export abstract class PaletteFactory {
   public static palettes(): Palette[] {
     const palettes = [
-      defaultPalette,
+      mixedWoodland,
       desert,
       swamp,
       coniferousForest,

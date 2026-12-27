@@ -2,7 +2,7 @@ import { Colour } from "openrct2-flexui";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
 
-export const defaultPalette = new Palette("Default", <SceneryDesc[]>[
+export const mixedWoodland = new Palette("Mixed woodland", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tap", 1),
   new SceneryDesc("rct2.scenery_small.tcc", 1),
   new SceneryDesc("rct2.scenery_small.tcf", 3),
