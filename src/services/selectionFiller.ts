@@ -1,4 +1,3 @@
-import { Colour } from "openrct2-flexui";
 import simplify from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
@@ -159,12 +158,11 @@ export function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[
     if (object === undefined)
       continue;
 
-    const verticalOffset = desc.verticalOffset ?? 0;
     const option: PlacementOption = {
-      key: `${object.identifier}|${desc.primaryColour ?? -1}|${verticalOffset}`,
+      key: `${object.identifier}|${desc.primaryColour}|${desc.verticalOffset}`,
       desc,
       object,
-      effectiveHeight: (object.height >> 3) - verticalOffset,
+      effectiveHeight: (object.height >> 3) - desc.verticalOffset,
       weight: Math.max(0, desc.weight)
     };
     (isFullTile(object) ? fullTile : quarterTile).push(option);
@@ -188,8 +186,8 @@ function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]
   return sceneryObjectMatches[0];
 }
 
-function isFullTile(obj: SmallSceneryObject | undefined): boolean {
-  return obj === undefined ? false : (obj.flags & fullTileFlag) !== 0;
+function isFullTile(obj: SmallSceneryObject): boolean {
+  return (obj.flags & fullTileFlag) !== 0;
 }
 
 function pickWeighted(options: PlacementOption[], weights: number[]): PlacementOption {
@@ -272,7 +270,7 @@ function placeObject(
     direction: context.getRandom(0, 4),
     object: option.object.index,
     quadrant: quadrant,
-    primaryColour: option.desc.primaryColour ?? Colour.Invisible,
+    primaryColour: option.desc.primaryColour,
     secondaryColour: 0,
     tertiaryColour: 0
   };

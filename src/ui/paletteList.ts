@@ -345,9 +345,9 @@ export class PaletteList extends WindowTab {
       return [
         i.toString(),
         sceneryObject?.name ?? `{RED}${identifierHelper(o.identifier)} (missing)`,
-        o.verticalOffset?.toString() ?? "",
+        o.verticalOffset.toString(),
         o.weight.toString(),
-        colourable && o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
+        colourable ? Colour[o.primaryColour] : ""
       ];
     }));
     this.updatePaletteHint(palette);
@@ -461,8 +461,8 @@ export class PaletteList extends WindowTab {
     this.selectedObjectIndex = index;
     this.selectedObjectIdentifier.set(object.identifier);
     this.selectedObjectWeight.set(object.weight);
-    this.selectedObjectVoffset.set(object.verticalOffset ?? 0);
-    this.selectedObjectColour.set(object.primaryColour ?? Colour.Invisible);
+    this.selectedObjectVoffset.set(object.verticalOffset);
+    this.selectedObjectColour.set(object.primaryColour);
     this.selectedObjectColourVisibility.set(this.isObjectColourable(object.identifier) ? "visible" : "none");
     this.updatePaletteHint(palette);
   }
@@ -475,10 +475,10 @@ export class PaletteList extends WindowTab {
       return;
 
     selectedPalette.objects[this.selectedObjectIndex] = new SceneryDesc(
-      this.selectedObjectIdentifier?.get(),
-      this.selectedObjectWeight?.get(),
-      this.selectedObjectColour?.get(),
-      this.selectedObjectVoffset?.get());
+      this.selectedObjectIdentifier.get(),
+      this.selectedObjectWeight.get(),
+      this.selectedObjectColour.get(),
+      this.selectedObjectVoffset.get());
     this.savePalette(selectedPalette, this.selectedObjectIndex);
   }
 

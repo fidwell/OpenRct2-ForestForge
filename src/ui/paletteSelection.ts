@@ -57,11 +57,6 @@ export class PaletteSelectionModel {
     this.selectedIndex.set(index);
   }
 
-  selectByRef(ref: PaletteRef): void {
-    const index = this.palettes.findIndex(p => p.name === ref.name && p.type === ref.type);
-    this.selectIndex(index);
-  }
-
   refresh(preferred?: PaletteRef | null): void {
     const previous = preferred ?? this.pendingSelection ?? this.getRef(this.getSelectedPalette());
     this.pendingSelection = null;

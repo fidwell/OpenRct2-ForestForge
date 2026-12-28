@@ -2,6 +2,7 @@ import resolve from "@rollup/plugin-node-resolve";
 import terser from "@rollup/plugin-terser";
 import typescript from "@rollup/plugin-typescript";
 import { exec } from "child_process";
+import { readFileSync } from "fs";
 import { homedir } from "os";
 import { promisify } from "util";
 
@@ -11,6 +12,8 @@ const options =
   filename: "ForestForge.js",
   build: process.env.BUILD || "development"
 };
+
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 async function getOutput() {
   if (options.build !== "development") {
@@ -52,7 +55,10 @@ const config = {
       compress: {
         passes: 5,
         toplevel: true,
-        unsafe: true
+        unsafe: true,
+        global_defs: {
+          PLUGIN_VERSION: version
+        }
       },
       format: {
         comments: false,

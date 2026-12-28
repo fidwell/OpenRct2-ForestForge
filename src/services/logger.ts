@@ -1,8 +1,6 @@
 enum LogColour {
   Red = 91,
-  Green = 92,
-  Yellow = 93,
-  Blue = 94
+  Yellow = 93
 }
 
 export function error(message: string) {
@@ -11,14 +9,6 @@ export function error(message: string) {
 
 export function warning(message: string) {
   print(message, LogColour.Yellow);
-}
-
-export function success(message: string) {
-  print(message, LogColour.Green);
-}
-
-export function info(message: string) {
-  print(message, LogColour.Blue);
 }
 
 function print(message: string, colour: LogColour) {

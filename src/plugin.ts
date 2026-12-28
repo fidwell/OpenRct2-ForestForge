@@ -2,9 +2,12 @@
 
 import { startup } from "./startup";
 
+// Filled in from package.json when building (see rollup.config.js)
+declare const PLUGIN_VERSION: string;
+
 registerPlugin({
   name: "ForestForge",
-  version: "1.0.0",
+  version: PLUGIN_VERSION,
   authors: ["fidwell"],
   type: "remote",
   licence: "MIT",
