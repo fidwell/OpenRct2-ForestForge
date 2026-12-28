@@ -1,4 +1,4 @@
-import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, Store, vertical } from "openrct2-flexui";
+import { button, Colour, colourPicker, compute, groupbox, horizontal, label, listview, spinner, Store, vertical } from "openrct2-flexui";
 import SceneryDesc from "../../palettes/sceneryDesc";
 import { PaletteEditor } from "../paletteEditor";
 import { PaletteSelectionModel } from "../paletteSelection";
@@ -21,10 +21,13 @@ export class PaletteTab extends WindowTab {
       frameCount: 7,
       frameDuration: 4,
     } as ImageAnimation;
-    // Its lists stretch, so it can't fit its content like the other tabs
     this.width = 350;
-    this.height = 480;
     this.content = [
+      label({
+        text: compute(editor.isReadOnly, isReadOnly => isReadOnly
+          ? "This palette is built in. Copy it to make changes."
+          : "Choose a palette, then edit its objects below.")
+      }),
       horizontal([
         iconButton("small_scenery", "Create new palette", () => editor.createPalette()),
         iconButton("rename", "Rename selected palette", () => editor.renamePalette(), editor.isReadOnly),
@@ -33,6 +36,7 @@ export class PaletteTab extends WindowTab {
       ]),
       listview({
         columns: ["Name", "Type"],
+        height: listHeight(9),
         items: editor.paletteRows,
         canSelect: true,
         isStriped: true,
@@ -62,6 +66,7 @@ export class PaletteTab extends WindowTab {
               header: "Colour",
               width: 25
             }],
+            height: listHeight(8),
             items: editor.objectRows,
             canSelect: true,
             selectedCell: editor.selectedObjectCell,
@@ -173,6 +178,14 @@ export class PaletteTab extends WindowTab {
     // Objects may have been loaded or unloaded since the list was last shown
     this.editor.refreshObjects();
   }
+}
+
+/** The height of a list that shows this many rows without scrolling. */
+function listHeight(rows: number): number {
+  const rowHeight = 12;
+  const headerHeight = 13;
+  const borders = 2;
+  return borders + headerHeight + rows * rowHeight;
 }
 
 function iconButton(image: IconName, tooltip: string, onClick: () => void, disabled?: Store<boolean>, isPressed?: Store<boolean>) {

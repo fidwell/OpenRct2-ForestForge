@@ -1,4 +1,4 @@
-import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
+import { button, compute, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
 import { requestFill } from "../../actions/fillAction";
 import { maxDensity } from "../../actions/sculptAction";
 import { FillSettings } from "../../forest/fillSettings";
@@ -12,6 +12,11 @@ import { PaletteSelectionModel } from "../paletteSelection";
 import { WindowTab } from "./windowTab";
 
 type ToolType = "fill" | "sculpt";
+
+const introductions: Record<ToolType, string> = {
+  fill: "Select an area, then click Apply.",
+  sculpt: "Drag to grow or clear a forest."
+};
 
 export class ForestTab extends WindowTab {
   private activeTool: BrushTool | undefined = undefined;
@@ -29,6 +34,7 @@ export class ForestTab extends WindowTab {
     this.model = model;
     this.image = "scenery_trees";
     this.content = [
+      label({ text: compute(this.toolType, type => introductions[type]) }),
       dropdown({
         items: this.model.names,
         selectedIndex: this.model.selectedIndex,
