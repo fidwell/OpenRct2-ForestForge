@@ -86,7 +86,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
 
   for (const location of selection) {
     // Naive density implementation (for now)
-    if (context.getRandom(1, 10) > settings.density)
+    if (context.getRandom(1, 11) > settings.density) // max is exclusive
       continue;
 
     const tileKey = MapUtilities.tileKey(location);
