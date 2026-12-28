@@ -39,8 +39,10 @@ export function registerFillAction(): void {
  * @returns Whether the request was made. If not, the user can fix the problem and try again.
  */
 export function requestFill(selection: CoordsXY[], settings: FillSettings): boolean {
-  if (selection.length === 0)
+  if (selection.length === 0) {
+    ui.showError(errorTitle, "Select some tiles first.");
     return false;
+  }
 
   const { fullTile, quarterTile } = resolveOptions(settings.palette, objectManager.getAllObjects("small_scenery"));
   const options = [...fullTile, ...quarterTile];

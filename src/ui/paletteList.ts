@@ -143,11 +143,11 @@ export class PaletteList extends WindowTab {
             onClick: () => {
               const target = this.selectedPaletteRef();
               this.beforePicker();
-              this.usePickerTool((identifier: string) => {
+              this.usePickerTool((identifier: string, colour: Colour) => {
                 const palette = this.findEditablePalette(target);
                 if (!palette)
                   return;
-                palette.objects.push(new SceneryDesc(identifier, 1));
+                palette.objects.push(new SceneryDesc(identifier, 1, colour));
                 this.savePalette(palette, palette.objects.length - 1);
               })
             }
@@ -203,12 +203,12 @@ export class PaletteList extends WindowTab {
                       const target = this.selectedPaletteRef();
                       const index = this.selectedObjectIndex;
                       this.beforePicker();
-                      this.usePickerTool((identifier: string) => {
+                      this.usePickerTool((identifier: string, colour: Colour) => {
                         const palette = this.findEditablePalette(target);
                         const object = palette?.objects[index];
                         if (!palette || !object)
                           return;
-                        palette.objects[index] = new SceneryDesc(identifier, object.weight, object.primaryColour, object.verticalOffset);
+                        palette.objects[index] = new SceneryDesc(identifier, object.weight, colour, object.verticalOffset);
                         this.savePalette(palette, index);
                       })
                     }
@@ -336,7 +336,7 @@ export class PaletteList extends WindowTab {
     });
 
     this.refreshPaletteList();
-    this.model.selectIndex(this.model.selectedIndex.get());
+    this.showPaletteAtIndex(this.model.selectedIndex.get());
   }
 
   public cancelPendingActions(): void {
@@ -488,7 +488,7 @@ export class PaletteList extends WindowTab {
       ui.tool.cancel();
   }
 
-  private usePickerTool(callback: (identifier: string) => any) {
+  private usePickerTool(callback: (identifier: string, colour: Colour) => any) {
     ui.activateTool(<ToolDesc>{
       id: pickerToolId,
       cursor: "cross_hair",
@@ -507,7 +507,7 @@ export class PaletteList extends WindowTab {
         if (!asObject)
           return;
 
-        callback(asObject.identifier);
+        callback(asObject.identifier, this.hasPrimaryColour(asObject) ? scenery.primaryColour : Colour.Invisible);
         this.cancelPicker();
       },
     });

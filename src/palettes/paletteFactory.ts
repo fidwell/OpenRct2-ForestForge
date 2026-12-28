@@ -24,10 +24,16 @@ export abstract class PaletteFactory {
 
   public static uniqueName(name: string): string {
     const existingNames = new Set(this.palettes().map(p => p.name));
-    let uniqueName = name;
-    while (existingNames.has(uniqueName)) {
-      uniqueName = `${uniqueName} 1`;
+    if (!existingNames.has(name))
+      return name;
+
+    // Continue from an existing number, so "X 1" becomes "X 2" and not "X 1 1"
+    const match = /^(.*\S) (\d+)$/.exec(name);
+    const baseName = match ? match[1] : name;
+    let number = match ? Number(match[2]) + 1 : 1;
+    while (existingNames.has(`${baseName} ${number}`)) {
+      number++;
     }
-    return uniqueName;
+    return `${baseName} ${number}`;
   }
 }

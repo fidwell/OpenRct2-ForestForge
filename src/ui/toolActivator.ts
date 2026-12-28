@@ -96,11 +96,16 @@ export class ToolActivator extends WindowTab {
         height: "28px",
         onClick: () => {
           const palette = this.model.getSelectedPalette();
-          const density = this.density.get();
-          if (palette && density) {
-            // If this succeeds, the tool cancels itself, which resets the button
-            this.activeTool?.apply(new FillSettings(palette, density));
+          if (!palette) {
+            ui.showError("ForestForge", "Choose a palette first.");
+            return;
           }
+          if (!this.activeTool) {
+            ui.showError("ForestForge", "Activate the tool and select some tiles first.");
+            return;
+          }
+          // If this succeeds, the tool cancels itself, which resets the button
+          this.activeTool.apply(new FillSettings(palette, this.density.get()));
         }
       })
     ];

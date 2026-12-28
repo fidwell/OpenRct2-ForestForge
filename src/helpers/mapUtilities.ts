@@ -21,6 +21,24 @@ export abstract class MapUtilities {
     return tile.x >= 0 && tile.x < map.size.x && tile.y >= 0 && tile.y < map.size.y;
   }
 
+  /** Returns the tiles on a straight line, excluding `from` (unless it equals `to`) and including `to`. */
+  public static tilesOnLine(from: CoordsXY, to: CoordsXY): CoordsXY[] {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    if (steps === 0)
+      return [to];
+
+    const tiles: CoordsXY[] = [];
+    for (let i = 1; i <= steps; i++) {
+      tiles.push({
+        x: from.x + Math.round(dx * i / steps),
+        y: from.y + Math.round(dy * i / steps)
+      });
+    }
+    return tiles;
+  }
+
   public static neighborTiles(tile: CoordsXY): CoordsXY[] {
     const neighbors: CoordsXY[] = [];
     for (let dy = -1; dy <= 1; dy++) {

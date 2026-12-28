@@ -96,9 +96,13 @@ function up(tool: SelectionTool, _args: ToolEventArgs): void {
 
 function move(tool: SelectionTool, args: ToolEventArgs): void {
   const location = toTile(args);
+  const previous = tool.lastHoverTile;
   tool.lastHoverTile = location;
   if (location && tool._isDragging) {
-    applyBrush(tool, location);
+    // The mouse can skip tiles when it moves quickly, so fill in the path it took
+    for (const tile of MapUtilities.tilesOnLine(previous ?? location, location)) {
+      applyBrush(tool, tile);
+    }
   }
   updateHighlight(tool);
 }
