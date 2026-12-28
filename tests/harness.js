@@ -20,9 +20,10 @@ const objects = [
   { identifier: "test.scenery_small.two_colours", flags: 1 << 10 | 1 << 19, height: 24 },
   { identifier: "test.scenery_small.three_colours", flags: 1 << 10 | 1 << 19 | 1 << 29, height: 24 },
   { identifier: "test.scenery_small.only_tertiary", flags: 1 << 29, height: 24 },
-  { identifier: "test.scenery_small.tall", flags: 1 << 0, height: 140 }
-].map((object, index) => ({ ...object, index, name: object.identifier.split(".").pop() }));
-export const [full, quarter, colourable, twoColours, threeColours, onlyTertiary, tall] = objects;
+  { identifier: "test.scenery_small.tall", flags: 1 << 0, height: 140 },
+  { identifier: "test.scenery_small.fountain", flags: 1 << 0 | 1 << 7, height: 24 }
+].map((object, index) => ({ ...object, index, baseImageId: 1000 + index * 100, name: object.identifier.split(".").pop() }));
+export const [full, quarter, colourable, twoColours, threeColours, onlyTertiary, tall, fountain] = objects;
 
 export function sceneryDesc(object, { weight = 1, primaryColour = defaultColour, verticalOffset = 0, secondaryColour = 0, tertiaryColour = 0 } = {}) {
   return { identifier: object.identifier, weight, primaryColour, secondaryColour, tertiaryColour, verticalOffset };
@@ -51,6 +52,7 @@ export class Game {
   isPaused = false;
   canBuildWhilePaused = false; // The "Build while paused" cheat
   seed = 12345;
+  images = {}; // The size and offset of images by id, where they matter
 
   #tiles = new Map();
   #tileGeneration = 0;
@@ -313,6 +315,7 @@ export class Game {
       },
       openWindow: desc => {
         const allWidgets = [...(desc.widgets ?? []), ...(desc.tabs ?? []).flatMap(t => t.widgets ?? [])];
+        allWidgets.filter(w => w.type === "custom").forEach(redrawWhenSet);
         const window = Object.defineProperties({
           desc,
           /** The widgets the player can see, so not those on other tabs. */
@@ -349,6 +352,24 @@ export class Game {
   /** Runs a frame, in which windows lay out their widgets again if needed. */
   updateWindows() {
     this.#windows.forEach(w => w.desc.onUpdate?.());
+  }
+
+  /** What the preview of the selected object shows: the images drawn, with their positions and colours. */
+  get preview() {
+    const widget = this.window("Forest Forge").widgets.find(w => w.type === "custom");
+    if (widget.needsRedraw) {
+      widget.needsRedraw = false;
+      widget.drawn = [];
+      widget.onDraw({
+        width: widget.width - 1,
+        height: widget.height - 1,
+        getImage: id => this.images[id] ?? { width: 20, height: 30, offset: { x: -10, y: -25 } },
+        image(id, x, y) {
+          widget.drawn.push({ id, x, y, colours: [this.colour, this.secondaryColour, this.tertiaryColour] });
+        }
+      });
+    }
+    return widget.drawn;
   }
 
   /** Finds a widget in the open windows by its text or tooltip. */
@@ -487,6 +508,21 @@ export class Game {
 
   stored(name) {
     return this.storage.find(p => p.name === name);
+  }
+}
+
+// The game only draws a widget again after one of these is set
+function redrawWhenSet(widget) {
+  widget.needsRedraw = true;
+  for (const property of ["x", "y", "width", "height", "isDisabled", "isVisible"]) {
+    let value = widget[property];
+    Object.defineProperty(widget, property, {
+      get: () => value,
+      set: newValue => {
+        value = newValue;
+        widget.needsRedraw = true;
+      }
+    });
   }
 }
 

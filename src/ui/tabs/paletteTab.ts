@@ -5,6 +5,7 @@ import { PaletteSelectionModel } from "../paletteSelection";
 import { WindowTab } from "./windowTab";
 
 const buttonSize = 24;
+const detailsHeight = 99; // Fits every row, so the lists don't move when the colours are hidden
 
 /** The layout of the palette tab. `PaletteEditor` does the work. */
 export class PaletteTab extends WindowTab {
@@ -71,78 +72,89 @@ export class PaletteTab extends WindowTab {
           })
         ]
       }),
-      groupbox({
-        text: details.identifier,
-        disabled: details.isDisabled,
+      horizontal({
+        height: detailsHeight,
         content: [
-          vertical({
+          groupbox({
+            text: details.identifier,
+            height: "1w",
+            disabled: details.isDisabled,
             content: [
-              horizontal({
+              vertical({
                 content: [
-                  iconButton("eyedropper", "Change this object by selecting from the map",
-                    () => editor.togglePickReplacement(), details.isDisabled, editor.isPickingReplacement),
-                  iconButton("copy", "Duplicate selected object", () => editor.duplicateObject(), details.isDisabled),
-                  iconButton("demolish", "Delete selected object", () => editor.deleteObject(), details.isDisabled)
-                ]
-              }),
-              horizontal({
-                content: [
-                  label({
-                    text: "Weight",
-                    disabled: details.isDisabled
+                  horizontal({
+                    content: [
+                      iconButton("eyedropper", "Change this object by selecting from the map",
+                        () => editor.togglePickReplacement(), details.isDisabled, editor.isPickingReplacement),
+                      iconButton("copy", "Duplicate selected object", () => editor.duplicateObject(), details.isDisabled),
+                      iconButton("demolish", "Delete selected object", () => editor.deleteObject(), details.isDisabled)
+                    ]
                   }),
-                  spinner({
-                    tooltip: "Relative frequency this object will appear",
-                    minimum: 1,
-                    maximum: 9,
-                    value: details.weight,
-                    disabled: details.isDisabled,
-                    onChange: (weight: number) => {
-                      details.weight.set(weight);
-                      editor.saveObject();
-                    }
+                  horizontal({
+                    content: [
+                      label({
+                        text: "Weight",
+                        disabled: details.isDisabled
+                      }),
+                      spinner({
+                        tooltip: "Relative frequency this object will appear",
+                        minimum: 1,
+                        maximum: 9,
+                        value: details.weight,
+                        disabled: details.isDisabled,
+                        onChange: (weight: number) => {
+                          details.weight.set(weight);
+                          editor.saveObject();
+                        }
+                      })
+                    ]
+                  }),
+                  horizontal({
+                    content: [
+                      label({
+                        text: "Vertical offset",
+                        disabled: details.isDisabled
+                      }),
+                      spinner({
+                        tooltip: "The number of units to bury this object in the ground (higher = deeper)",
+                        minimum: 0,
+                        maximum: 9,
+                        value: details.verticalOffset,
+                        disabled: details.isDisabled,
+                        onChange: (verticalOffset: number) => {
+                          details.verticalOffset.set(verticalOffset);
+                          editor.saveObject();
+                        }
+                      })
+                    ]
+                  }),
+                  horizontal({
+                    visibility: details.colourRowVisibility,
+                    content: [
+                      label({
+                        text: "Colour",
+                        disabled: details.isDisabled
+                      }),
+                      ...details.colourSlots.map(slot => colourPicker({
+                        tooltip: slot.tooltip,
+                        visibility: slot.visibility,
+                        colour: slot.colour,
+                        disabled: details.isDisabled,
+                        onChange: (colour: Colour) => {
+                          slot.colour.set(colour);
+                          editor.saveObject();
+                        }
+                      }))
+                    ]
                   })
-                ]
-              }),
-              horizontal({
-                content: [
-                  label({
-                    text: "Vertical offset",
-                    disabled: details.isDisabled
-                  }),
-                  spinner({
-                    tooltip: "The number of units to bury this object in the ground (higher = deeper)",
-                    minimum: 0,
-                    maximum: 9,
-                    value: details.verticalOffset,
-                    disabled: details.isDisabled,
-                    onChange: (verticalOffset: number) => {
-                      details.verticalOffset.set(verticalOffset);
-                      editor.saveObject();
-                    }
-                  })
-                ]
-              }),
-              horizontal({
-                visibility: details.colourRowVisibility,
-                content: [
-                  label({
-                    text: "Colour",
-                    disabled: details.isDisabled
-                  }),
-                  ...details.colourSlots.map(slot => colourPicker({
-                    tooltip: slot.tooltip,
-                    visibility: slot.visibility,
-                    colour: slot.colour,
-                    disabled: details.isDisabled,
-                    onChange: (colour: Colour) => {
-                      slot.colour.set(colour);
-                      editor.saveObject();
-                    }
-                  }))
                 ]
               })
             ]
+          }),
+          groupbox({
+            text: "Preview",
+            width: 80,
+            content: [details.preview.widget()]
           })
         ]
       })

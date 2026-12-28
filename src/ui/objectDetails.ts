@@ -2,6 +2,7 @@ import { Colour, store } from "openrct2-flexui";
 import SceneryDesc from "../palettes/sceneryDesc";
 import { loadedScenery } from "../scenery/loadedScenery";
 import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../scenery/sceneryColours";
+import { ObjectPreview } from "./objectPreview";
 
 /** One of the colours of an object, and its picker. */
 class ColourSlot {
@@ -22,6 +23,7 @@ export class ObjectDetails {
   readonly weight = store<number>(0);
   readonly verticalOffset = store<number>(0);
   readonly colourRowVisibility = store<"visible" | "none">("none");
+  readonly preview = new ObjectPreview();
 
   private readonly primaryColour = new ColourSlot("primaryColour", "Primary colour", hasPrimaryColour);
   private readonly secondaryColour = new ColourSlot("secondaryColour", "Secondary colour", hasSecondaryColour);
@@ -42,6 +44,7 @@ export class ObjectDetails {
       slot.visibility.set(object && slot.isUsedBy(object) ? "visible" : "none");
     }
     this.colourRowVisibility.set(this.colourSlots.some(slot => slot.visibility.get() === "visible") ? "visible" : "none");
+    this.preview.show(desc, object);
   }
 
   /** Returns the object with the player's changes. */
