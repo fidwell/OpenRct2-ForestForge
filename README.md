@@ -10,7 +10,7 @@ A plugin for OpenRCT2 that procedurally generates foliage in a painted area.
 
 ## Installation
 
-1. This plugin requires at least OpenRCT2 version v0.4.13 (release) or the newest develop version.
+1. This plugin requires at least OpenRCT2 version v0.5.0 (release) or the newest develop version.
 2. Download the latest version of the plugin from the [Releases page](https://github.com/fidwell/OpenRct2-ForestForge/releases).
 3. Put the downloaded .js file into your `/OpenRCT2/plugin` folder.
 4. The plugin settings window can be found in-game in the dropdown menu under the map icon.
