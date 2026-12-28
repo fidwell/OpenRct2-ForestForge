@@ -4,8 +4,8 @@ import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { FillSettings } from "../selectionTool";
 import * as logger from "../services/logger";
+import { FillSettings } from "./fillSettings";
 
 const fullTileFlag = 1 << 0;
 const recentHistoryLength = 8;

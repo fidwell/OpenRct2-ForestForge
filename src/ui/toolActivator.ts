@@ -1,6 +1,7 @@
 import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
 import { clamp } from "../helpers/mathUtilities";
-import { BrushMode, FillSettings, SelectionTool } from "../selectionTool";
+import { BrushMode, SelectionTool } from "../selectionTool";
+import { FillSettings } from "../services/fillSettings";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
 

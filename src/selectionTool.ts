@@ -1,12 +1,8 @@
 import { MapUtilities } from "./helpers/mapUtilities";
-import Palette from "./palettes/Palette";
 import { requestFill } from "./services/fillAction";
+import { FillSettings } from "./services/fillSettings";
 
 export type BrushMode = "add" | "remove";
-
-export class FillSettings {
-  constructor(readonly palette: Palette, readonly density: number) { }
-}
 
 export class SelectionTool {
   _isDragging = false;

@@ -2,7 +2,7 @@ import { MapUtilities } from "../helpers/mapUtilities";
 import Palette from "../palettes/Palette";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { FillSettings } from "../selectionTool";
+import { FillSettings } from "./fillSettings";
 import fillSelectionWithScenery, { resolveOptions } from "./selectionFiller";
 
 const actionName = "forestforge.fill";
