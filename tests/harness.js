@@ -1,0 +1,420 @@
+// A small stand-in for OpenRCT2 that runs the built plugin. It only models what the plugin relies
+// on, following the game's source. It can't replace trying things in the real game.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const bundle = readFileSync(
+  process.env.FORESTFORGE_BUNDLE ?? new URL("../dist/test/ForestForge.js", import.meta.url), "utf8");
+
+export const mapSize = 20;
+export const colourInvisible = 54;
+const gridlinesFlag = 1 << 7;
+const cheatNames = { 1: "disableClearanceChecks", 2: "disableSupportLimits" };
+
+const objects = [
+  { identifier: "test.scenery_small.full", flags: 1 << 0, height: 64 },
+  { identifier: "test.scenery_small.quarter", flags: 0, height: 24 },
+  { identifier: "test.scenery_small.colourable", flags: 1 << 10, height: 24 }
+].map((object, index) => ({ ...object, index, name: object.identifier.split(".").pop() }));
+export const [full, quarter, colourable] = objects;
+
+export function sceneryDesc(object, { weight = 1, primaryColour = colourInvisible, verticalOffset = 0 } = {}) {
+  return { identifier: object.identifier, weight, primaryColour, verticalOffset };
+}
+
+/** A stored custom palette. */
+export function palette(name, ...descs) {
+  return { name, type: 1, objects: descs };
+}
+
+// Sorts before the built-in palettes, so it is selected when the plugin starts.
+export const defaultPalette = palette("AAA", sceneryDesc(full), sceneryDesc(quarter));
+
+export class Game {
+  // Outcomes
+  placed = [];
+  refusedPlacements = 0;
+  refusedActions = [];
+  errors = [];
+  sent = []; // Actions a client has sent to the server
+
+  // Game state
+  cheats = { disableClearanceChecks: false, disableSupportLimits: false };
+  seed = 12345;
+
+  #tiles = new Map();
+  #tileGeneration = 0;
+  #queue = [];
+  #actions = {};
+  #isMutable = false;
+  #isUpdating = false;
+  #windows = [];
+
+  /**
+   * @param mode The network mode: "none", "server" or "client".
+   * @param groups The permissions of each player by id.
+   */
+  constructor({ mode = "none", playerId = 0, permissions = { 0: ["scenery"] }, headless = false, palettes = [defaultPalette] } = {}) {
+    this.mode = mode;
+    this.playerId = playerId;
+    this.storage = structuredClone(palettes);
+    this.availableObjects = objects;
+    const game = this;
+
+    const globals = {
+      console: { log() { } },
+      registerPlugin: plugin => { this.plugin = plugin; },
+      cheats: Object.defineProperties({}, Object.fromEntries(Object.keys(this.cheats).map(name => [name, {
+        get: () => this.cheats[name],
+        set: value => {
+          this.#requireMutable();
+          this.cheats[name] = value;
+        }
+      }]))),
+      map: {
+        size: { x: mapSize, y: mapSize },
+        getTile: (x, y) => ({ get elements() { return game.#elementReferences(x, y); } })
+      },
+      objectManager: {
+        getAllObjects: () => this.availableObjects,
+        getObject: (_, index) => this.availableObjects[index]
+      },
+      network: {
+        mode,
+        currentPlayer: { id: playerId },
+        getPlayer: id => ({ id, group: id }),
+        getGroup: id => ({ id, permissions: permissions[id] ?? [] })
+      },
+      context: {
+        sharedStorage: {
+          get: (_, fallback) => structuredClone(this.storage) ?? fallback,
+          set: (_, value) => { this.storage = structuredClone(value); }
+        },
+        getIcon: () => 1,
+        getRandom: (min, max) => {
+          this.#requireMutable();
+          this.seed = (this.seed * 1103515245 + 12345) % 2147483648;
+          return min + Math.floor(this.seed / 2147483648 * (max - min));
+        },
+        registerAction: (name, query, execute) => { this.#actions[name] = { query, execute }; },
+        queryAction: (name, _, callback) => {
+          assert.equal(name, "smallsceneryplace");
+          this.#runScript(false, () => callback({ error: this.#canPlace() ? 0 : 9 }));
+        },
+        executeAction: (name, args) => this.#executeAction({ name, args: structuredClone(args), player: playerId })
+      }
+    };
+    if (!headless)
+      globals.ui = this.ui = this.#createUi();
+
+    vm.runInNewContext(bundle, globals);
+    this.plugin.main();
+  }
+
+  // ---- Map ----
+
+  /** The surface element of a tile, to set up the land. */
+  surface(x, y) {
+    return this.#elements(x, y)[0];
+  }
+
+  /** Changes every surface on the map. */
+  setLand(describe) {
+    for (let x = 0; x < mapSize; x++) {
+      for (let y = 0; y < mapSize; y++) {
+        const surface = this.surface(x, y);
+        Object.assign(surface, describe(x, y));
+        surface.baseZ = surface.baseHeight * 8;
+      }
+    }
+    return this;
+  }
+
+  addElement(x, y, element) {
+    this.#elements(x, y).push({ isGhost: false, ...element });
+  }
+
+  #elements(x, y) {
+    const key = `${x},${y}`;
+    if (!this.#tiles.has(key))
+      this.#tiles.set(key, [{ type: "surface", baseHeight: 14, baseZ: 112, slope: 0, waterHeight: 0, isGhost: false }]);
+    return this.#tiles.get(key);
+  }
+
+  // The game gives plugins pointers to tile elements, and inserting an element moves them in memory.
+  // Reading an older reference after that can crash the game, so here it throws.
+  #elementReferences(x, y) {
+    const generation = this.#tileGeneration;
+    return this.#elements(x, y).map(element => new Proxy(element, {
+      get: (target, property) => {
+        assert.equal(this.#tileGeneration, generation, `read of a stale tile element (${String(property)})`);
+        return target[property];
+      }
+    }));
+  }
+
+  // ---- Game actions ----
+
+  #requireMutable() {
+    if (this.mode !== "none" && !this.#isMutable)
+      throw new Error("Game state is not mutable in this context.");
+  }
+
+  #runScript(isMutable, callback) {
+    const previous = this.#isMutable;
+    this.#isMutable = isMutable;
+    try {
+      return callback();
+    } finally {
+      this.#isMutable = previous;
+    }
+  }
+
+  // Follows ExecuteInternal in GameActionRunner.cpp
+  #executeAction(action) {
+    if (this.mode === "client")
+      this.sent.push(action);
+    else if (this.mode === "server" || !this.#isUpdating)
+      this.#queue.push(action);
+    else
+      this.#run(action);
+  }
+
+  #canPlace() {
+    return this.cheats.disableClearanceChecks && this.cheats.disableSupportLimits;
+  }
+
+  /** @returns Whether the action succeeded. */
+  #run({ name, args, player }) {
+    if (name === "cheatset") {
+      this.cheats[cheatNames[args.type]] = args.param1 !== 0;
+      return true;
+    }
+    if (name === "smallsceneryplace") {
+      if (!this.#canPlace()) {
+        this.refusedPlacements++;
+        return false;
+      }
+      this.#tileGeneration++;
+      this.placed.push(args);
+      this.addElement(args.x / 32, args.y / 32, { type: "small_scenery", object: args.object, primaryColour: args.primaryColour });
+      return true;
+    }
+
+    const { query, execute } = this.#actions[name];
+    const event = { action: name, args, player };
+    const result = this.#runScript(false, () => query(event));
+    if (result.error) {
+      this.refusedActions.push(result.errorMessage);
+      return false;
+    }
+    this.#runScript(true, () => execute(event));
+    return true;
+  }
+
+  /** Adds actions received over the network. */
+  receive(actions) {
+    this.#queue.push(...structuredClone(actions));
+  }
+
+  /**
+   * Runs the queued actions.
+   * @param isPaused While paused, the game runs the queue outside of its normal update.
+   * @returns The actions a server would relay to its clients.
+   */
+  tick({ isPaused = false } = {}) {
+    const relayed = [];
+    this.#isUpdating = !isPaused;
+    try {
+      while (this.#queue.length > 0) {
+        const action = this.#queue.shift();
+        if (this.#run(action))
+          relayed.push(action);
+      }
+    } finally {
+      this.#isUpdating = false;
+    }
+    return relayed;
+  }
+
+  // ---- User interface ----
+
+  #createUi() {
+    const ui = {
+      width: 1000,
+      height: 800,
+      mainViewport: { visibilityFlags: 0 },
+      tileSelection: { tiles: [] },
+      tool: null,
+      registerMenuItem: (_, callback) => { this.openPlugin = callback; },
+      showError: (_, message) => { this.errors.push(message); },
+      activateTool: desc => {
+        ui.tool?.cancel();
+        this.#tool = desc;
+        ui.tool = {
+          id: desc.id,
+          cancel: () => {
+            ui.tool = null;
+            desc.onFinish?.();
+          }
+        };
+      },
+      openWindow: desc => {
+        const widgets = [...(desc.widgets ?? []), ...(desc.tabs ?? []).flatMap(t => t.widgets ?? [])];
+        const window = {
+          desc,
+          widgets,
+          tabIndex: 0,
+          x: 0,
+          y: 0,
+          width: desc.width,
+          height: desc.height,
+          findWidget: name => widgets.find(w => w.name === name),
+          bringToFront() { },
+          close: () => {
+            this.#windows = this.#windows.filter(w => w !== window);
+            desc.onClose?.();
+          }
+        };
+        this.#windows.push(window);
+        return window;
+      }
+    };
+    return ui;
+  }
+
+  #tool;
+
+  window(title) {
+    return this.#windows.find(w => w.desc.title === title);
+  }
+
+  /** Finds a widget in the open windows by its text or tooltip. */
+  widget(textOrTooltip) {
+    const found = this.#windows.flatMap(w => w.widgets).find(w => w.text === textOrTooltip || w.tooltip === textOrTooltip);
+    assert.ok(found, `no widget "${textOrTooltip}"`);
+    return found;
+  }
+
+  click(textOrTooltip) {
+    const widget = this.widget(textOrTooltip);
+    assert.ok(!widget.isDisabled, `"${textOrTooltip}" is disabled`);
+    widget.onClick();
+  }
+
+  get hasGridlines() {
+    return (this.ui.mainViewport.visibilityFlags & gridlinesFlag) !== 0;
+  }
+
+  set hasGridlines(value) {
+    this.ui.mainViewport.visibilityFlags = value ? gridlinesFlag : 0;
+  }
+
+  /** The highlighted tiles, as "x,y". */
+  get selection() {
+    return new Set(this.ui.tileSelection.tiles.map(t => `${t.x / 32},${t.y / 32}`));
+  }
+
+  /** Presses, moves or releases the mouse. Leave out the tile to point outside of the map. */
+  mouse(event, x, y, tileElementIndex = 0) {
+    this.#tool[event](x === undefined ? {} : { mapCoords: { x: x * 32, y: y * 32 }, tileElementIndex });
+  }
+
+  /** Selects a square of tiles, by default 10 by 10, and clicks Apply. */
+  apply({ from = 4, to = 13 } = {}) {
+    this.openPlugin();
+    this.click("Activate tool");
+    for (let x = from; x <= to; x++) {
+      for (let y = from; y <= to; y++) {
+        this.mouse("onDown", x, y);
+        this.mouse("onUp", x, y);
+      }
+    }
+    this.click("Apply");
+    return this;
+  }
+
+  setSpinner(index, value) {
+    const spinner = this.window("Forest Forge").widgets.filter(w => w.type === "spinner")[index];
+    while (Number(spinner.text) !== value) {
+      const before = spinner.text;
+      Number(before) < value ? spinner.onIncrement() : spinner.onDecrement();
+      assert.notEqual(spinner.text, before, "spinner reached its limit");
+    }
+  }
+
+  // ---- Palette editor ----
+
+  openPaletteEditor() {
+    this.openPlugin();
+    const window = this.window("Forest Forge");
+    window.tabIndex = 1;
+    window.desc.onTabChange?.();
+    return this;
+  }
+
+  get #lists() {
+    return this.window("Forest Forge").widgets.filter(w => w.type === "listview");
+  }
+
+  get paletteNames() {
+    return this.#lists[0].items.map(item => item[0]);
+  }
+
+  /** The rows of the selected palette's object list. */
+  get objectRows() {
+    return this.#lists[1].items;
+  }
+
+  selectPalette(name) {
+    const row = this.paletteNames.indexOf(name);
+    assert.notEqual(row, -1, `no palette "${name}"`);
+    this.#lists[0].onClick(row, 0);
+  }
+
+  enterName(name) {
+    this.window("Palette name").widgets.find(w => w.type === "textbox").onChange(name);
+    this.click("OK");
+  }
+
+  /** Uses the active eyedropper on a new piece of scenery. */
+  pick(object, primaryColour = 0) {
+    this.addElement(1, 1, { type: "small_scenery", object: object.index, primaryColour });
+    this.mouse("onDown", 1, 1, this.#elements(1, 1).length - 1);
+  }
+
+  stored(name) {
+    return this.storage.find(p => p.name === name);
+  }
+}
+
+/** A server and two clients. Player 1 is on the first client and player 2 on the second. */
+export class NetworkGame {
+  constructor({ headless = false, permissions = { 0: ["scenery"], 1: ["scenery"], 2: ["scenery"] } } = {}) {
+    this.server = new Game({ mode: "server", headless, permissions });
+    this.clients = [1, 2].map(playerId => new Game({ mode: "client", playerId, permissions }));
+    this.all = [this.server, ...this.clients];
+  }
+
+  /** Runs one tick everywhere, sending actions the way the game does. */
+  tick() {
+    for (const client of this.clients)
+      this.server.receive(client.sent.splice(0));
+    const relayed = this.server.tick();
+    for (const client of this.clients) {
+      client.receive(relayed);
+      client.tick();
+      assert.equal(client.sent.length, 0, "a client sent actions while running received ones");
+    }
+  }
+
+  assertInSync() {
+    for (const client of this.clients) {
+      assert.equal(client.seed, this.server.seed, "random state differs");
+      assert.deepEqual(client.placed, this.server.placed);
+      assert.deepEqual(client.cheats, this.server.cheats);
+    }
+  }
+}

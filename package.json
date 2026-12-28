@@ -7,7 +7,8 @@
     "start": "nodemon --watch ./src --ext js,ts --exec \"npm run build:dev\"",
     "build": "rollup --config rollup.config.js --environment BUILD:production",
     "build:dev": "rollup --config rollup.config.js",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "rollup --config rollup.config.js --environment BUILD:production --file dist/test/ForestForge.js --silent && node --test \"tests/*.test.js\""
   },
   "devDependencies": {
     "@openrct2/types": "0.5.8",
