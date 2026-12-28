@@ -14,6 +14,7 @@ export class SelectionTool {
   readonly selectionKeys = new Set<string>();
   lastHoverTile: CoordsXY | undefined = undefined;
   private isCancelling = false;
+  private turnedOnGridlines = false;
 
   constructor(
     readonly name: string,
@@ -27,7 +28,6 @@ export class SelectionTool {
     if (tool && tool.id === this.name)
       return;
 
-    toggleGridOverlay(true);
     ui.activateTool({
       id: this.name,
       cursor: this.cursor,
@@ -37,11 +37,18 @@ export class SelectionTool {
       onMove: a => move(this, a),
       onFinish: () => this.cancel()
     });
+
+    // Check this after activating, since that cancels the previous tool, which may hide its own gridlines
+    if (!isGridOverlayOn()) {
+      toggleGridOverlay(true);
+      this.turnedOnGridlines = true;
+    }
   }
 
   apply(settings: FillSettings): void {
-    requestFill(this._selection, settings);
-    this.cancel();
+    if (requestFill(this._selection, settings)) {
+      this.cancel();
+    }
   }
 
   refreshPreview(): void {
@@ -59,7 +66,10 @@ export class SelectionTool {
     this.selectionKeys.clear();
     this.lastHoverTile = undefined;
     ui.tileSelection.tiles = [];
-    toggleGridOverlay(false);
+    if (this.turnedOnGridlines) {
+      toggleGridOverlay(false);
+      this.turnedOnGridlines = false;
+    }
     if (ui.tool?.id === this.name) {
       ui.tool.cancel();
     }
@@ -177,6 +187,10 @@ function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
 }
 
 const viewportFlagGridlines = (1 << 7);
+function isGridOverlayOn(): boolean {
+  return (ui.mainViewport.visibilityFlags & viewportFlagGridlines) !== 0;
+}
+
 function toggleGridOverlay(value: boolean): void {
   if (value) {
     ui.mainViewport.visibilityFlags |= viewportFlagGridlines;

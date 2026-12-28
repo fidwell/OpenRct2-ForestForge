@@ -34,10 +34,13 @@ export function registerFillAction(): void {
   context.registerAction<FillArgs>(actionName, queryFill, executeFill);
 }
 
-/** Asks the game to fill the selection. Call this from UI code. */
-export function requestFill(selection: CoordsXY[], settings: FillSettings): void {
+/**
+ * Asks the game to fill the selection. Call this from UI code.
+ * @returns Whether the request was made. If not, the user can fix the problem and try again.
+ */
+export function requestFill(selection: CoordsXY[], settings: FillSettings): boolean {
   if (selection.length === 0)
-    return;
+    return false;
 
   const { fullTile, quarterTile } = resolveOptions(settings.palette, objectManager.getAllObjects("small_scenery"));
   const options = [...fullTile, ...quarterTile];
@@ -45,13 +48,13 @@ export function requestFill(selection: CoordsXY[], settings: FillSettings): void
     ui.showError(errorTitle, options.length === 0
       ? "No foliage could be placed."
       : "Invalid weights for foliage selection.");
-    return;
+    return false;
   }
 
   // The server checks this too, but its error isn't shown to the client.
   if (network.mode === "client" && !canPlaceScenery(network.currentPlayer.id)) {
     ui.showError(errorTitle, "You don't have permission to place scenery.");
-    return;
+    return false;
   }
 
   const args: FillArgs = {
@@ -68,6 +71,7 @@ export function requestFill(selection: CoordsXY[], settings: FillSettings): void
     }))
   };
   context.executeAction(actionName, args);
+  return true;
 }
 
 function queryFill(event: GameActionEventArgs<FillArgs>): GameActionResult {

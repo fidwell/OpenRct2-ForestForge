@@ -97,11 +97,9 @@ export class ToolActivator extends WindowTab {
           const palette = this.model.getSelectedPalette();
           const density = this.density.get();
           if (palette && density) {
+            // If this succeeds, the tool cancels itself, which resets the button
             this.activeTool?.apply(new FillSettings(palette, density));
           }
-          this.buttonText.set("Activate tool");
-          this.isActivated = false;
-          this.activeTool = undefined;
         }
       })
     ];
