@@ -1,10 +1,10 @@
 import { tabwindow } from "openrct2-flexui";
-import { registerFillAction } from "./services/fillAction";
-import { registerSculptActions } from "./services/sculptAction";
-import { PaletteList } from "./ui/paletteList";
+import { registerFillAction } from "./actions/fillAction";
+import { registerSculptActions } from "./actions/sculptAction";
 import { PaletteSelectionModel } from "./ui/paletteSelection";
-import { SampleTab } from "./ui/sampleTab";
-import { ToolActivator } from "./ui/toolActivator";
+import { PaletteList } from "./ui/tabs/paletteList";
+import { SampleTab } from "./ui/tabs/sampleTab";
+import { ToolActivator } from "./ui/tabs/toolActivator";
 
 let isWindowOpen = false;
 let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;

@@ -1,14 +1,14 @@
 import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
-import { BrushTool } from "../brushTool";
-import { clamp } from "../helpers/mathUtilities";
-import { SculptTool } from "../sculptTool";
-import { SelectionTool } from "../selectionTool";
-import { requestFill } from "../services/fillAction";
-import { FillSettings } from "../services/fillSettings";
-import { describeMissing } from "../services/loadedScenery";
-import { maxDensity } from "../services/sculptAction";
-import { BrushControls } from "./brushControls";
-import { PaletteSelectionModel } from "./paletteSelection";
+import { requestFill } from "../../actions/fillAction";
+import { maxDensity } from "../../actions/sculptAction";
+import { FillSettings } from "../../forest/fillSettings";
+import { clamp } from "../../helpers/mathUtilities";
+import { describeMissing } from "../../scenery/loadedScenery";
+import { BrushTool } from "../../tools/brushTool";
+import { SculptTool } from "../../tools/sculptTool";
+import { SelectionTool } from "../../tools/selectionTool";
+import { BrushControls } from "../brushControls";
+import { PaletteSelectionModel } from "../paletteSelection";
 import { WindowTab } from "./windowTab";
 
 type ToolType = "fill" | "sculpt";

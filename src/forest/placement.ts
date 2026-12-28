@@ -1,9 +1,9 @@
 import simplify from "../helpers/identifierHelper";
+import * as logger from "../helpers/logger";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { randomFloat } from "../helpers/mathUtilities";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
-import * as logger from "../services/logger";
 
 const fullTileFlag = 1 << 0;
 const maxLoggedPlacementErrors = 5;

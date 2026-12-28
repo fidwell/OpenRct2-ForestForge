@@ -1,8 +1,8 @@
+import { isFullTile } from "../forest/placement";
 import { clamp } from "../helpers/mathUtilities";
-import { usedColours } from "../helpers/sceneryColours";
 import { groundHeight } from "../helpers/slopeUtilities";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { isFullTile } from "./placement";
+import { usedColours } from "./sceneryColours";
 
 // The highest values that the palette editor allows
 const maxWeight = 9;

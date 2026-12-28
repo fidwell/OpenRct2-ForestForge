@@ -2,7 +2,7 @@ import { store } from "openrct2-flexui";
 import Palette from "../palettes/Palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
-import StorageService from "../services/storageService";
+import StorageService from "../palettes/storageService";
 
 export interface PaletteRef {
   name: string;

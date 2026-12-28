@@ -2,7 +2,7 @@ import { MapUtilities } from "../helpers/mapUtilities";
 import Palette from "../palettes/Palette";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { loadedScenery } from "./loadedScenery";
+import { loadedScenery } from "../scenery/loadedScenery";
 
 // What the plugin's game actions have in common
 

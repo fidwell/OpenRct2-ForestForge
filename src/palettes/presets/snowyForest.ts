@@ -1,6 +1,6 @@
 import { Colour } from "openrct2-flexui";
-import Palette from "../palettes/Palette";
-import SceneryDesc from "../palettes/sceneryDesc";
+import Palette from "../Palette";
+import SceneryDesc from "../sceneryDesc";
 
 export const snowyForest = new Palette("Snowy forest", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tnss", 1),

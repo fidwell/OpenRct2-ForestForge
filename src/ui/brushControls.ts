@@ -1,7 +1,7 @@
 import { button, horizontal, label, spinner, store } from "openrct2-flexui";
-import { BrushMode } from "../brushTool";
+import { maxBrushSize } from "../actions/sculptAction";
 import { clamp } from "../helpers/mathUtilities";
-import { maxBrushSize } from "../services/sculptAction";
+import { BrushMode } from "../tools/brushTool";
 
 /** The brush size and Add/Remove controls that the tools have in common. */
 export class BrushControls {

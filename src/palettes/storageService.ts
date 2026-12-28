@@ -1,7 +1,7 @@
 import { Colour } from "openrct2-flexui";
-import Palette from "../palettes/Palette";
-import { PaletteType } from "../palettes/PaletteType";
-import SceneryDesc from "../palettes/sceneryDesc";
+import Palette from "./Palette";
+import { PaletteType } from "./PaletteType";
+import SceneryDesc from "./sceneryDesc";
 
 const pluginNamespace = "ForestForge";
 const palettesKey = `${pluginNamespace}.palettes`;

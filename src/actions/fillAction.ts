@@ -1,7 +1,7 @@
-import { FillSettings } from "./fillSettings";
-import { withPlacementCheats } from "./placementCheats";
+import { FillSettings } from "../forest/fillSettings";
+import { withPlacementCheats } from "../forest/placementCheats";
+import fillSelectionWithScenery from "../forest/selectionFiller";
 import { areObjectsValid, areTilesValid, checkRequest, errorTitle, findProblem, flattenTiles, RequestObject, toPalette, toRequestObjects, unflattenTiles } from "./sceneryRequest";
-import fillSelectionWithScenery from "./selectionFiller";
 
 const actionName = "forestforge.fill";
 

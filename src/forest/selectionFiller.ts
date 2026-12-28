@@ -1,7 +1,7 @@
+import * as logger from "../helpers/logger";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
 import { groundHeight } from "../helpers/slopeUtilities";
-import * as logger from "../services/logger";
 import { FillSettings } from "./fillSettings";
 import { heightMultiplier, pickWeighted, PlacementErrors, PlacementOption, placeObject, rankQuadrants, resolveOptions, usableOptions } from "./placement";
 

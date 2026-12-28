@@ -1,8 +1,8 @@
+import { FillSettings } from "../forest/fillSettings";
+import { clearForest, finishPendingChanges, growForest } from "../forest/sculptor";
 import { MapUtilities } from "../helpers/mapUtilities";
 import Palette from "../palettes/Palette";
-import { FillSettings } from "./fillSettings";
 import { areObjectsValid, areTilesValid, checkRequest, errorTitle, findProblem, flattenTiles, RequestObject, toPalette, toRequestObjects, unflattenTiles } from "./sceneryRequest";
-import { clearForest, finishPendingChanges, growForest } from "./sculptor";
 
 const actionName = "forestforge.sculpt";
 const finishActionName = "forestforge.sculptfinish";

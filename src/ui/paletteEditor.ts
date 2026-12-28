@@ -4,13 +4,13 @@ import Palette from "../palettes/Palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { describeMissing, loadedScenery } from "../services/loadedScenery";
-import StorageService from "../services/storageService";
-import showConfirm, { closeConfirm } from "./confirm";
-import { startEyedropper, stopEyedropper } from "./eyedropper";
+import StorageService from "../palettes/storageService";
+import { describeMissing, loadedScenery } from "../scenery/loadedScenery";
+import { startEyedropper, stopEyedropper } from "../tools/eyedropper";
+import showConfirm, { closeConfirm } from "./dialogs/confirm";
+import showRenamer from "./dialogs/renamer";
 import { ObjectDetails } from "./objectDetails";
 import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
-import showRenamer from "./renamer";
 
 const noPalette = new Palette("", []);
 

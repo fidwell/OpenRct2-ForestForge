@@ -1,7 +1,7 @@
 import { Colour, store } from "openrct2-flexui";
-import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../helpers/sceneryColours";
 import SceneryDesc from "../palettes/sceneryDesc";
-import { loadedScenery } from "../services/loadedScenery";
+import { loadedScenery } from "../scenery/loadedScenery";
+import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../scenery/sceneryColours";
 
 /** One of the colours of an object, and its picker. */
 class ColourSlot {

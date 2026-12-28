@@ -1,7 +1,7 @@
 import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, Store, vertical } from "openrct2-flexui";
-import SceneryDesc from "../palettes/sceneryDesc";
-import { PaletteEditor } from "./paletteEditor";
-import { PaletteSelectionModel } from "./paletteSelection";
+import SceneryDesc from "../../palettes/sceneryDesc";
+import { PaletteEditor } from "../paletteEditor";
+import { PaletteSelectionModel } from "../paletteSelection";
 import { WindowTab } from "./windowTab";
 
 const buttonSize = 24;

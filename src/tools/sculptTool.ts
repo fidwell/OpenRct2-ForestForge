@@ -1,7 +1,7 @@
+import { beginStroke, requestSculpt, SculptStroke } from "../actions/sculptAction";
+import { MapUtilities } from "../helpers/mapUtilities";
+import Palette from "../palettes/Palette";
 import { BrushMode, BrushTool } from "./brushTool";
-import { MapUtilities } from "./helpers/mapUtilities";
-import Palette from "./palettes/Palette";
-import { beginStroke, requestSculpt, SculptStroke } from "./services/sculptAction";
 
 /** Grows or clears forest under the brush while dragging. */
 export class SculptTool extends BrushTool {

@@ -1,4 +1,4 @@
-import { MapUtilities } from "./helpers/mapUtilities";
+import { MapUtilities } from "../helpers/mapUtilities";
 
 export type BrushMode = "add" | "remove";
 

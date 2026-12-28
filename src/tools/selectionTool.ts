@@ -1,5 +1,5 @@
+import { MapUtilities } from "../helpers/mapUtilities";
 import { BrushTool } from "./brushTool";
-import { MapUtilities } from "./helpers/mapUtilities";
 
 /** Selects tiles, to do something with all of them at once. */
 export class SelectionTool extends BrushTool {

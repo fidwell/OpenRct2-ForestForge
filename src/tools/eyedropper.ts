@@ -1,6 +1,6 @@
 import { MapUtilities } from "../helpers/mapUtilities";
-import { usedColours } from "../helpers/sceneryColours";
 import SceneryDesc from "../palettes/sceneryDesc";
+import { usedColours } from "../scenery/sceneryColours";
 
 const toolId = "forest-forge-picker";
 

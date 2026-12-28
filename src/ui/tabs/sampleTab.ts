@@ -1,9 +1,9 @@
 import { button, label, store } from "openrct2-flexui";
-import SceneryDesc from "../palettes/sceneryDesc";
-import { SelectionTool } from "../selectionTool";
-import { sampleScenery } from "../services/scenerySampler";
-import { BrushControls } from "./brushControls";
-import showRenamer from "./renamer";
+import SceneryDesc from "../../palettes/sceneryDesc";
+import { sampleScenery } from "../../scenery/scenerySampler";
+import { SelectionTool } from "../../tools/selectionTool";
+import { BrushControls } from "../brushControls";
+import showRenamer from "../dialogs/renamer";
 import { WindowTab } from "./windowTab";
 
 const introduction = "Select scenery to make a palette from.";
