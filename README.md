@@ -31,7 +31,7 @@ Tiles that are under water or already have something else on them are skipped. T
 
 ### Custom palettes
 
-Use the second tab to create a palette, or copy a built-in one to edit. To add an object, click the eyedropper, then click a piece of small scenery in your park. You can set each object's weight (how often it appears), vertical offset (how deep it's buried), and colour.
+Use the second tab to create a palette, or copy a built-in one to edit. To add an object, click the eyedropper, then click a piece of small scenery in your park. You can set each object's weight (how often it appears), vertical offset (how deep it's buried), and colours.
 
 ## Credits
 

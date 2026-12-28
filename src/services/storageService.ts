@@ -9,8 +9,10 @@ const palettesKey = `${pluginNamespace}.palettes`;
 type StoredSceneryDesc = {
   identifier: string;
   weight: number;
-  primaryColour?: Colour;
-  verticalOffset?: number;
+  primaryColour: Colour;
+  secondaryColour: Colour;
+  tertiaryColour: Colour;
+  verticalOffset: number;
 };
 
 type StoredPalette = {
@@ -61,12 +63,7 @@ export default class StorageService {
         Array.isArray(p.objects)
           ? p.objects
             .filter((o): o is StoredSceneryDesc => !!o && typeof o.identifier === "string" && typeof o.weight === "number")
-            .map((o) => new SceneryDesc(
-              o.identifier,
-              o.weight,
-              o.primaryColour ?? Colour.Invisible,
-              o.verticalOffset ?? 0
-            ))
+            .map((o) => new SceneryDesc(o.identifier, o.weight, o))
           : [],
         p.type ?? PaletteType.Custom
       ));
@@ -80,6 +77,8 @@ export default class StorageService {
         identifier: o.identifier,
         weight: o.weight,
         primaryColour: o.primaryColour,
+        secondaryColour: o.secondaryColour,
+        tertiaryColour: o.tertiaryColour,
         verticalOffset: o.verticalOffset
       }))
     }));

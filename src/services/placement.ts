@@ -27,7 +27,7 @@ export function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[
       continue;
 
     const option: PlacementOption = {
-      key: `${object.identifier}|${desc.primaryColour}|${desc.verticalOffset}`,
+      key: `${object.identifier}|${desc.primaryColour}|${desc.secondaryColour}|${desc.tertiaryColour}|${desc.verticalOffset}`,
       desc,
       object,
       effectiveHeight: (object.height >> 3) - desc.verticalOffset,
@@ -129,8 +129,8 @@ export function placeObject(
     object: option.object.index,
     quadrant: quadrant,
     primaryColour: option.desc.primaryColour,
-    secondaryColour: 0,
-    tertiaryColour: 0
+    secondaryColour: option.desc.secondaryColour,
+    tertiaryColour: option.desc.tertiaryColour
   };
 
   // The server sends its placements to the clients. If they also placed objects themselves,

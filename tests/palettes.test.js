@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colourable, colourInvisible, full, Game, palette, quarter, sceneryDesc } from "./harness.js";
+import { colourable, defaultColour, full, Game, onlyTertiary, palette, quarter, sceneryDesc, threeColours, twoColours } from "./harness.js";
 
 const addObject = "Add a new object by selecting from the map";
 const changeObject = "Change this object by selecting from the map";
@@ -25,7 +25,7 @@ test("the eyedropper copies the colour, if there is one", () => {
   game.pick(colourable, 9);
   game.click(addObject);
   game.pick(quarter, 9);
-  assert.deepEqual(game.stored("AAA").objects.map(o => o.primaryColour), [9, colourInvisible]);
+  assert.deepEqual(game.stored("AAA").objects.map(o => o.primaryColour), [9, defaultColour]);
   assert.equal(game.ui.tool, null);
 });
 
@@ -114,4 +114,69 @@ test("copies get names that count up", () => {
   game.click("Create new palette");
   game.enterName("AAA copy 1");
   assert.ok(game.stored("AAA copy 3"));
+});
+
+const pickerNames = ["Primary colour", "Secondary colour", "Tertiary colour"];
+const visiblePickers = game => pickerNames.filter(name => game.widget(name).isVisible);
+
+test("shows a picker for each colour the object has", () => {
+  const cases = [
+    [full, []],
+    [colourable, ["Primary colour"]],
+    [threeColours, pickerNames],
+    [twoColours, ["Primary colour", "Secondary colour"]],
+    [onlyTertiary, ["Tertiary colour"]],
+    [quarter, []]
+  ];
+  // Whichever object is shown first
+  for (const [first] of cases) {
+    const game = editorWith(palette("AAA", sceneryDesc(first), ...cases.map(([object]) => sceneryDesc(object))));
+    for (const [i, [object, expected]] of cases.entries()) {
+      game.selectObject(i + 1);
+      game.updateWindows();
+      assert.deepEqual(visiblePickers(game), expected, `${object.name} after ${first.name}`);
+    }
+  }
+});
+
+test("each colour is saved, and kept by other changes", () => {
+  const game = editorWith(palette("AAA", sceneryDesc(threeColours)));
+  pickerNames.forEach((name, i) => game.widget(name).onChange(i + 5));
+  const colours = { primaryColour: 5, secondaryColour: 6, tertiaryColour: 7 };
+  assert.deepEqual(game.stored("AAA").objects, [sceneryDesc(threeColours, colours)]);
+  assert.equal(game.objectRows[0][4].split(", ").length, 3);
+
+  game.setSpinner(0, 3);
+  const expected = sceneryDesc(threeColours, { ...colours, weight: 3 });
+  assert.deepEqual(game.stored("AAA").objects, [expected]);
+  game.click("Duplicate selected object");
+  assert.deepEqual(game.stored("AAA").objects, [expected, expected]);
+  game.click("Copy selected palette");
+  assert.deepEqual(game.stored("AAA copy").objects, [expected, expected]);
+  game.click("Rename selected palette");
+  game.enterName("BBB");
+  assert.deepEqual(game.stored("BBB").objects, [expected, expected]);
+});
+
+test("the eyedropper copies every colour the object has", () => {
+  const game = editorWith(palette("AAA"));
+  for (const object of [threeColours, twoColours, onlyTertiary]) {
+    game.click(addObject);
+    game.pick(object, 5, 6, 7);
+  }
+  assert.deepEqual(game.stored("AAA").objects, [
+    sceneryDesc(threeColours, { primaryColour: 5, secondaryColour: 6, tertiaryColour: 7 }),
+    sceneryDesc(twoColours, { primaryColour: 5, secondaryColour: 6 }),
+    sceneryDesc(onlyTertiary, { tertiaryColour: 7 })
+  ]);
+  game.selectObject(0);
+  game.click(changeObject);
+  game.pick(twoColours, 1, 2, 3);
+  assert.deepEqual(game.stored("AAA").objects[0], sceneryDesc(twoColours, { primaryColour: 1, secondaryColour: 2 }));
+});
+
+test("built-in palettes bury some of their trees", () => {
+  const game = editorWith();
+  game.selectPalette("Coniferous forest");
+  assert.ok(game.objectRows.some(row => Number(row[2]) > 0));
 });

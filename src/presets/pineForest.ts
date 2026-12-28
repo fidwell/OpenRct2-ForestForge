@@ -4,11 +4,11 @@ import SceneryDesc from "../palettes/sceneryDesc";
 
 export const pineForest = new Palette("Pine forest", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.twn", 1),
-  new SceneryDesc("rct2.scenery_small.twn", 1, undefined, 4),
+  new SceneryDesc("rct2.scenery_small.twn", 1, { verticalOffset: 4 }),
   new SceneryDesc("rct2.scenery_small.tsb", 1),
-  new SceneryDesc("rct2.scenery_small.tsb", 1, undefined, 8),
+  new SceneryDesc("rct2.scenery_small.tsb", 1, { verticalOffset: 8 }),
   new SceneryDesc("rct2.scenery_small.tmc", 1),
-  new SceneryDesc("rct2.scenery_small.tmc", 1, undefined, 4),
+  new SceneryDesc("rct2.scenery_small.tmc", 1, { verticalOffset: 4 }),
   new SceneryDesc("rct2.scenery_small.tlp", 1),
   new SceneryDesc("rct2.scenery_small.tghc", 1),
   new SceneryDesc("rct2.scenery_small.tco", 1),
@@ -18,8 +18,8 @@ export const pineForest = new Palette("Pine forest", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tsh3", 7),
   new SceneryDesc("rct2.scenery_small.tsh4", 8),
   new SceneryDesc("rct2.scenery_small.tsh5", 4),
-  new SceneryDesc("rct2.scenery_small.tg19", 5, Colour.GrassGreenDark),
-  new SceneryDesc("rct2.scenery_small.tg19", 4, Colour.MossGreen),
-  new SceneryDesc("rct2.scenery_small.tg19", 3, Colour.Invisible),
-  new SceneryDesc("rct2.scenery_small.tg19", 1, Colour.DullBrownLight)
+  new SceneryDesc("rct2.scenery_small.tg19", 5, { primaryColour: Colour.GrassGreenDark }),
+  new SceneryDesc("rct2.scenery_small.tg19", 4, { primaryColour: Colour.MossGreen }),
+  new SceneryDesc("rct2.scenery_small.tg19", 3, { primaryColour: Colour.Invisible }),
+  new SceneryDesc("rct2.scenery_small.tg19", 1, { primaryColour: Colour.DullBrownLight })
 ]);

@@ -1,0 +1,17 @@
+// Mirrors SmallSceneryFlag in OpenRCT2 (src/openrct2/object/SmallSceneryEntry.h)
+const primaryColourFlag = 1 << 10;
+const secondaryColourFlag = 1 << 19;
+const tertiaryColourFlag = 1 << 29;
+
+export function hasPrimaryColour(object: SmallSceneryObject): boolean {
+  return (object.flags & primaryColourFlag) !== 0;
+}
+
+/** The game only draws the secondary colour of objects that also have a primary one. */
+export function hasSecondaryColour(object: SmallSceneryObject): boolean {
+  return hasPrimaryColour(object) && (object.flags & secondaryColourFlag) !== 0;
+}
+
+export function hasTertiaryColour(object: SmallSceneryObject): boolean {
+  return (object.flags & tertiaryColourFlag) !== 0;
+}

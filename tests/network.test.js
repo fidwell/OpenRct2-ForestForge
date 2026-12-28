@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Game, NetworkGame } from "./harness.js";
+import { Game, NetworkGame, palette, sceneryDesc, threeColours } from "./harness.js";
 
 for (const headless of [false, true]) {
   test(`a client can fill${headless ? " on a headless server" : ""}`, () => {
@@ -53,4 +53,18 @@ test("the server refuses bad requests", () => {
     server.tick();
     assert.deepEqual(server.refusedActions, [message], JSON.stringify(args));
   }
+});
+
+test("every colour reaches the other players", () => {
+  const palettes = [palette("AAA", sceneryDesc(threeColours, { primaryColour: 5, secondaryColour: 6, tertiaryColour: 7 }))];
+  const game = new NetworkGame({ palettes });
+  for (const act of [client => client.apply(), client => client.startSculpting().drag([[2, 2]], { afterMove() { } })]) {
+    const before = game.server.placed.length;
+    act(game.clients[0]);
+    game.tick();
+    const placed = game.server.placed.slice(before);
+    assert.ok(placed.length > 0);
+    assert.ok(placed.every(p => p.primaryColour === 5 && p.secondaryColour === 6 && p.tertiaryColour === 7));
+  }
+  game.assertInSync();
 });

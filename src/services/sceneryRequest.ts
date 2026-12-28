@@ -17,6 +17,8 @@ export interface RequestObject {
   readonly identifier: string;
   readonly weight: number;
   readonly primaryColour: number;
+  readonly secondaryColour: number;
+  readonly tertiaryColour: number;
   readonly verticalOffset: number;
 }
 
@@ -29,6 +31,8 @@ export function toRequestObjects(palette: Palette): RequestObject[] {
       identifier: o.identifier,
       weight: o.weight,
       primaryColour: o.primaryColour,
+      secondaryColour: o.secondaryColour,
+      tertiaryColour: o.tertiaryColour,
       verticalOffset: o.verticalOffset
     }));
 }
@@ -36,7 +40,7 @@ export function toRequestObjects(palette: Palette): RequestObject[] {
 export function toPalette(objects: RequestObject[]): Palette {
   return new Palette(
     "",
-    objects.map(o => new SceneryDesc(o.identifier, o.weight, o.primaryColour, o.verticalOffset)),
+    objects.map(o => new SceneryDesc(o.identifier, o.weight, o)),
     PaletteType.Custom);
 }
 
@@ -110,5 +114,7 @@ export function areObjectsValid(objects: RequestObject[]): boolean {
     && typeof o.identifier === "string"
     && Number.isFinite(o.weight)
     && Number.isInteger(o.primaryColour)
+    && Number.isInteger(o.secondaryColour)
+    && Number.isInteger(o.tertiaryColour)
     && Number.isInteger(o.verticalOffset));
 }

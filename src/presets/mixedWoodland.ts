@@ -27,10 +27,10 @@ export const mixedWoodland = new Palette("Mixed woodland", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tsh3", 2),
   new SceneryDesc("rct2.scenery_small.tsh4", 4),
   new SceneryDesc("rct2.scenery_small.tsh5", 2),
-  new SceneryDesc("rct2.scenery_small.tg19", 4, Colour.GrassGreenDark),
-  new SceneryDesc("rct2.scenery_small.tg19", 2, Colour.MossGreen),
-  new SceneryDesc("rct2.scenery_small.tg19", 1, Colour.DarkGreen),
-  new SceneryDesc("rct2.scenery_small.tg19", 1, Colour.BordeauxRed),
-  new SceneryDesc("rct2.scenery_small.tg19", 1, Colour.Yellow),
-  new SceneryDesc("rct2.scenery_small.tg19", 2, Colour.Invisible)
+  new SceneryDesc("rct2.scenery_small.tg19", 4, { primaryColour: Colour.GrassGreenDark }),
+  new SceneryDesc("rct2.scenery_small.tg19", 2, { primaryColour: Colour.MossGreen }),
+  new SceneryDesc("rct2.scenery_small.tg19", 1, { primaryColour: Colour.DarkGreen }),
+  new SceneryDesc("rct2.scenery_small.tg19", 1, { primaryColour: Colour.BordeauxRed }),
+  new SceneryDesc("rct2.scenery_small.tg19", 1, { primaryColour: Colour.Yellow }),
+  new SceneryDesc("rct2.scenery_small.tg19", 2, { primaryColour: Colour.Invisible })
 ]);

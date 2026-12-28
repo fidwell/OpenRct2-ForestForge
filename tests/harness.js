@@ -9,19 +9,22 @@ const bundle = readFileSync(
   process.env.FORESTFORGE_BUNDLE ?? new URL("../dist/test/ForestForge.js", import.meta.url), "utf8");
 
 export const mapSize = 20;
-export const colourInvisible = 54;
+export const defaultColour = 26; // The primary colour of a SceneryDesc, unless set
 const gridlinesFlag = 1 << 7;
 const cheatNames = { 1: "disableClearanceChecks", 2: "disableSupportLimits" };
 
 const objects = [
   { identifier: "test.scenery_small.full", flags: 1 << 0, height: 64 },
   { identifier: "test.scenery_small.quarter", flags: 0, height: 24 },
-  { identifier: "test.scenery_small.colourable", flags: 1 << 10, height: 24 }
+  { identifier: "test.scenery_small.colourable", flags: 1 << 10, height: 24 },
+  { identifier: "test.scenery_small.two_colours", flags: 1 << 10 | 1 << 19, height: 24 },
+  { identifier: "test.scenery_small.three_colours", flags: 1 << 10 | 1 << 19 | 1 << 29, height: 24 },
+  { identifier: "test.scenery_small.only_tertiary", flags: 1 << 29, height: 24 }
 ].map((object, index) => ({ ...object, index, name: object.identifier.split(".").pop() }));
-export const [full, quarter, colourable] = objects;
+export const [full, quarter, colourable, twoColours, threeColours, onlyTertiary] = objects;
 
-export function sceneryDesc(object, { weight = 1, primaryColour = colourInvisible, verticalOffset = 0 } = {}) {
-  return { identifier: object.identifier, weight, primaryColour, verticalOffset };
+export function sceneryDesc(object, { weight = 1, primaryColour = defaultColour, verticalOffset = 0, secondaryColour = 0, tertiaryColour = 0 } = {}) {
+  return { identifier: object.identifier, weight, primaryColour, secondaryColour, tertiaryColour, verticalOffset };
 }
 
 /** A stored custom palette. */
@@ -337,6 +340,11 @@ export class Game {
     return this.#windows.flatMap(w => w.widgets).filter(w => w.type === "label" && w.text).map(w => w.text);
   }
 
+  /** Runs a frame, in which windows lay out their widgets again if needed. */
+  updateWindows() {
+    this.#windows.forEach(w => w.desc.onUpdate?.());
+  }
+
   /** Finds a widget in the open windows by its text or tooltip. */
   widget(textOrTooltip) {
     const found = this.#windows.flatMap(w => w.widgets).find(w => w.text === textOrTooltip || w.tooltip === textOrTooltip);
@@ -449,14 +457,18 @@ export class Game {
     this.#lists[0].onClick(row, 0);
   }
 
+  selectObject(index) {
+    this.#lists[1].onClick(index, 1);
+  }
+
   enterName(name) {
     this.window("Palette name").widgets.find(w => w.type === "textbox").onChange(name);
     this.click("OK");
   }
 
   /** Uses the active eyedropper on a new piece of scenery. */
-  pick(object, primaryColour = 0) {
-    this.addElement(1, 1, { type: "small_scenery", object: object.index, primaryColour });
+  pick(object, primaryColour = 0, secondaryColour = 0, tertiaryColour = 0) {
+    this.addElement(1, 1, { type: "small_scenery", object: object.index, primaryColour, secondaryColour, tertiaryColour });
     this.mouse("onDown", 1, 1, this.#elements(1, 1).length - 1);
   }
 
@@ -467,9 +479,9 @@ export class Game {
 
 /** A server and two clients. Player 1 is on the first client and player 2 on the second. */
 export class NetworkGame {
-  constructor({ headless = false, permissions = { 0: ["scenery"], 1: ["scenery"], 2: ["scenery"] } } = {}) {
+  constructor({ headless = false, permissions = { 0: ["scenery"], 1: ["scenery"], 2: ["scenery"] }, palettes } = {}) {
     this.server = new Game({ mode: "server", headless, permissions });
-    this.clients = [1, 2].map(playerId => new Game({ mode: "client", playerId, permissions }));
+    this.clients = [1, 2].map(playerId => new Game({ mode: "client", playerId, permissions, palettes }));
     this.all = [this.server, ...this.clients];
   }
 

@@ -8,7 +8,7 @@ export const swamp = new Palette("Swamp", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tjt5", 1),
   new SceneryDesc("rct2.scenery_small.tjt6", 1),
   new SceneryDesc("rct2.scenery_small.tww", 1),
-  new SceneryDesc("rct2.scenery_small.tww", 2, undefined, 4),
+  new SceneryDesc("rct2.scenery_small.tww", 2, { verticalOffset: 4 }),
   new SceneryDesc("rct2.scenery_small.tlc", 1),
   new SceneryDesc("rct2.scenery_small.tcy", 1),
   new SceneryDesc("rct2.scenery_small.tsh1", 1),
@@ -18,10 +18,10 @@ export const swamp = new Palette("Swamp", <SceneryDesc[]>[
   new SceneryDesc("rct2.scenery_small.tjb1", 1),
   new SceneryDesc("rct2.scenery_small.tjb2", 1),
   new SceneryDesc("rct2.scenery_small.tjb3", 1),
-  new SceneryDesc("rct2.scenery_small.tce", 1, undefined, 4),
-  new SceneryDesc("rct2.scenery_small.tg19", 4, Colour.GrassGreenDark),
-  new SceneryDesc("rct2.scenery_small.tg19", 2, Colour.DullBrownDark),
-  new SceneryDesc("rct2.scenery_small.tg19", 2, Colour.Invisible),
+  new SceneryDesc("rct2.scenery_small.tce", 1, { verticalOffset: 4 }),
+  new SceneryDesc("rct2.scenery_small.tg19", 4, { primaryColour: Colour.GrassGreenDark }),
+  new SceneryDesc("rct2.scenery_small.tg19", 2, { primaryColour: Colour.DullBrownDark }),
+  new SceneryDesc("rct2.scenery_small.tg19", 2, { primaryColour: Colour.Invisible }),
   new SceneryDesc("rct2.scenery_small.tg20", 2),
   new SceneryDesc("rct2.scenery_small.tg21", 2)
 ]);

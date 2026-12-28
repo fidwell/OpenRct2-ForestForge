@@ -1,6 +1,7 @@
 import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, store, vertical } from "openrct2-flexui";
 import identifierHelper from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
+import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../helpers/sceneryColours";
 import Palette from "../palettes/Palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
@@ -13,6 +14,18 @@ import showRenamer, { closeRenamer } from "./renamer";
 import { WindowTab } from "./windowTab";
 
 const pickerToolId = "forest-forge-picker";
+
+/** One of the colours of an object, and its picker. */
+class ColourSlot {
+  readonly colour = store<Colour>(Colour.Black);
+  readonly visibility = store<"visible" | "none">("none");
+
+  constructor(
+    readonly key: "primaryColour" | "secondaryColour" | "tertiaryColour",
+    readonly tooltip: string,
+    readonly isUsedBy: (object: SmallSceneryObject) => boolean) {
+  }
+}
 
 export class PaletteList extends WindowTab {
   private readonly model: PaletteSelectionModel;
@@ -31,8 +44,11 @@ export class PaletteList extends WindowTab {
   private readonly selectedObjectIdentifier = store<string>("");
   private readonly selectedObjectWeight = store<number>(0);
   private readonly selectedObjectVoffset = store<number>(0);
-  private readonly selectedObjectColour = store<Colour>(0);
-  private readonly selectedObjectColourVisibility = store<"visible" | "none">("none");
+  private readonly primaryColour = new ColourSlot("primaryColour", "Primary colour", hasPrimaryColour);
+  private readonly secondaryColour = new ColourSlot("secondaryColour", "Secondary colour", hasSecondaryColour);
+  private readonly tertiaryColour = new ColourSlot("tertiaryColour", "Tertiary colour", hasTertiaryColour);
+  private readonly colourSlots = [this.primaryColour, this.secondaryColour, this.tertiaryColour];
+  private readonly colourRowVisibility = store<"visible" | "none">("none");
 
   constructor(model: PaletteSelectionModel, beforePicker: () => void = () => {}) {
     super();
@@ -74,7 +90,7 @@ export class PaletteList extends WindowTab {
                 return;
               this.cancelPicker();
               StorageService.removePalette(target.name);
-              const newPalette = new Palette(PaletteFactory.uniqueName(name), this.cloneObjects(palette.objects), PaletteType.Custom);
+              const newPalette = new Palette(PaletteFactory.uniqueName(name), palette.objects.slice(), PaletteType.Custom);
               this.model.requestSelection({ name: newPalette.name, type: newPalette.type });
               this.savePalette(newPalette);
             });
@@ -88,7 +104,7 @@ export class PaletteList extends WindowTab {
           disabled: this.noPaletteSelected,
           onClick: () => {
             const source = this.selectedPalette.get();
-            const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), this.cloneObjects(source.objects), PaletteType.Custom);
+            const copy = new Palette(PaletteFactory.uniqueName(`${source.name} copy`), source.objects.slice(), PaletteType.Custom);
             this.model.requestSelection({ name: copy.name, type: copy.type });
             this.savePalette(copy);
           }
@@ -144,11 +160,11 @@ export class PaletteList extends WindowTab {
             onClick: () => {
               const target = this.selectedPaletteRef();
               this.beforePicker();
-              this.usePickerTool((identifier: string, colour: Colour) => {
+              this.usePickerTool(picked => {
                 const palette = this.findEditablePalette(target);
                 if (!palette)
                   return;
-                palette.objects.push(new SceneryDesc(identifier, 1, colour));
+                palette.objects.push(picked);
                 this.savePalette(palette, palette.objects.length - 1);
               })
             }
@@ -204,12 +220,17 @@ export class PaletteList extends WindowTab {
                       const target = this.selectedPaletteRef();
                       const index = this.selectedObjectIndex;
                       this.beforePicker();
-                      this.usePickerTool((identifier: string, colour: Colour) => {
+                      this.usePickerTool(picked => {
                         const palette = this.findEditablePalette(target);
                         const object = palette?.objects[index];
                         if (!palette || !object)
                           return;
-                        palette.objects[index] = new SceneryDesc(identifier, object.weight, colour, object.verticalOffset);
+                        palette.objects[index] = new SceneryDesc(picked.identifier, object.weight, {
+                          primaryColour: picked.primaryColour,
+                          secondaryColour: picked.secondaryColour,
+                          tertiaryColour: picked.tertiaryColour,
+                          verticalOffset: object.verticalOffset
+                        });
                         this.savePalette(palette, index);
                       })
                     }
@@ -225,7 +246,7 @@ export class PaletteList extends WindowTab {
                       const object = palette.objects[this.selectedObjectIndex];
                       if (!object)
                         return;
-                      palette.objects.push(new SceneryDesc(object.identifier, object.weight, object.primaryColour, object.verticalOffset));
+                      palette.objects.push(object);
                       this.savePalette(palette, palette.objects.length - 1);
                     }
                   }),
@@ -294,20 +315,22 @@ export class PaletteList extends WindowTab {
                 ]
               }),
               horizontal({
-                visibility: this.selectedObjectColourVisibility,
+                visibility: this.colourRowVisibility,
                 content: [
                   label({
                     text: "Colour",
                     disabled: this.entryDisabled
                   }),
-                  colourPicker({
-                    colour: this.selectedObjectColour,
+                  ...this.colourSlots.map(slot => colourPicker({
+                    tooltip: slot.tooltip,
+                    visibility: slot.visibility,
+                    colour: slot.colour,
                     disabled: this.entryDisabled,
                     onChange: (colour: Colour) => {
-                      this.selectedObjectColour.set(colour);
+                      slot.colour.set(colour);
                       this.saveObject();
                     }
-                  })
+                  }))
                 ]
               })
             ]
@@ -341,13 +364,15 @@ export class PaletteList extends WindowTab {
     const loaded = loadedScenery();
     this.paletteObjects.set(palette.objects.map((o: SceneryDesc, i: number) => {
       const sceneryObject = loaded.get(o.identifier);
-      const colourable = sceneryObject ? this.hasPrimaryColour(sceneryObject) : false;
+      const colours = this.colourSlots
+        .filter(slot => sceneryObject && slot.isUsedBy(sceneryObject))
+        .map(slot => Colour[o[slot.key]]);
       return [
         i.toString(),
         sceneryObject?.name ?? `{RED}${identifierHelper(o.identifier)} (missing)`,
         o.verticalOffset.toString(),
         o.weight.toString(),
-        colourable ? Colour[o.primaryColour] : ""
+        colours.join(", ")
       ];
     }));
     this.updatePaletteHint(palette);
@@ -399,7 +424,7 @@ export class PaletteList extends WindowTab {
     this.selectedObjectIdentifier.set("");
     this.selectedObjectWeight.set(0);
     this.selectedObjectVoffset.set(0);
-    this.selectedObjectColour.set(Colour.Invisible);
+    this.showColours(undefined);
   }
 
   private updatePaletteHint(palette: Palette = this.selectedPalette.get()): void {
@@ -416,17 +441,14 @@ export class PaletteList extends WindowTab {
     ]));
   }
 
-  private getSmallSceneryObject(identifier: string): SmallSceneryObject | undefined {
-    return objectManager.getAllObjects("small_scenery").find(o => o.identifier === identifier);
-  }
-
-  private hasPrimaryColour(obj: SmallSceneryObject): boolean {
-    return (obj.flags & (1 << 10)) !== 0;
-  }
-
-  private isObjectColourable(identifier: string): boolean {
-    const obj = this.getSmallSceneryObject(identifier);
-    return obj ? this.hasPrimaryColour(obj) : false;
+  /** Shows a picker for each colour that the object uses. */
+  private showColours(desc: SceneryDesc | undefined): void {
+    const object = desc ? loadedScenery().get(desc.identifier) : undefined;
+    for (const slot of this.colourSlots) {
+      slot.colour.set(desc ? desc[slot.key] : Colour.Black);
+      slot.visibility.set(object && slot.isUsedBy(object) ? "visible" : "none");
+    }
+    this.colourRowVisibility.set(this.colourSlots.some(slot => slot.visibility.get() === "visible") ? "visible" : "none");
   }
 
   private savePalette(selectedPalette: Palette, preferredObjectIndex: number = -1) {
@@ -462,8 +484,7 @@ export class PaletteList extends WindowTab {
     this.selectedObjectIdentifier.set(object.identifier);
     this.selectedObjectWeight.set(object.weight);
     this.selectedObjectVoffset.set(object.verticalOffset);
-    this.selectedObjectColour.set(object.primaryColour);
-    this.selectedObjectColourVisibility.set(this.isObjectColourable(object.identifier) ? "visible" : "none");
+    this.showColours(object);
     this.updatePaletteHint(palette);
   }
 
@@ -477,13 +498,13 @@ export class PaletteList extends WindowTab {
     selectedPalette.objects[this.selectedObjectIndex] = new SceneryDesc(
       this.selectedObjectIdentifier.get(),
       this.selectedObjectWeight.get(),
-      this.selectedObjectColour.get(),
-      this.selectedObjectVoffset.get());
+      {
+        primaryColour: this.primaryColour.colour.get(),
+        secondaryColour: this.secondaryColour.colour.get(),
+        tertiaryColour: this.tertiaryColour.colour.get(),
+        verticalOffset: this.selectedObjectVoffset.get()
+      });
     this.savePalette(selectedPalette, this.selectedObjectIndex);
-  }
-
-  private cloneObjects(objects: SceneryDesc[]): SceneryDesc[] {
-    return objects.map(o => new SceneryDesc(o.identifier, o.weight, o.primaryColour, o.verticalOffset));
   }
 
   private cancelPicker(): void {
@@ -491,7 +512,7 @@ export class PaletteList extends WindowTab {
       ui.tool.cancel();
   }
 
-  private usePickerTool(callback: (identifier: string, colour: Colour) => any) {
+  private usePickerTool(callback: (picked: SceneryDesc) => void) {
     ui.activateTool(<ToolDesc>{
       id: pickerToolId,
       cursor: "cross_hair",
@@ -510,7 +531,11 @@ export class PaletteList extends WindowTab {
         if (!asObject)
           return;
 
-        callback(asObject.identifier, this.hasPrimaryColour(asObject) ? scenery.primaryColour : Colour.Invisible);
+        callback(new SceneryDesc(asObject.identifier, 1, {
+          primaryColour: hasPrimaryColour(asObject) ? scenery.primaryColour : undefined,
+          secondaryColour: hasSecondaryColour(asObject) ? scenery.secondaryColour : undefined,
+          tertiaryColour: hasTertiaryColour(asObject) ? scenery.tertiaryColour : undefined
+        }));
         this.cancelPicker();
       },
     });
