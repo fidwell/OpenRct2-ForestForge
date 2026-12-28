@@ -2,6 +2,7 @@ import { Colour } from "openrct2-flexui";
 import simplify from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
+import { groundHeight } from "../helpers/slopeUtilities";
 import Palette from "../palettes/Palette";
 import SceneryDesc from "../palettes/sceneryDesc";
 import * as logger from "../services/logger";
@@ -97,14 +98,18 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
       continue;
     }
 
-    if (surfaces[0].waterHeight > surfaces[0].baseZ)
+    const surface = surfaces[0];
+    if (surface.waterHeight > surface.baseZ)
       continue;
 
     // Don't write on a tile that already has stuff
     if (tileHere.elements.some(e => e.type !== "surface" && !e.isGhost))
       continue;
 
-    const baseHeight = surfaces[0].baseHeight;
+    // Read everything needed from the tile before placing anything. Placing an object moves the tile's
+    // elements in memory, and reading the old references after that can crash the game.
+    const { baseHeight, slope } = surface;
+
     const density = MapUtilities.numberOfSelectedNeighbors(location, selectionKeys) / 8;
     const depth = boundaryDepths.get(MapUtilities.tileKey(location)) ?? fringeWidth;
     const edgeFactor = clamp(1 - depth / fringeWidth);
@@ -120,7 +125,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
       const option = pick(fullTile, o =>
         heightMultiplier(o.effectiveHeight, targetHeight, heightSigma) * varietyMultiplier(nearbyKeys, o)
       );
-      placeObject(location, baseHeight, option, 0, () => onPlacementError(location, option));
+      placeObject(location, groundHeight(baseHeight, slope, undefined), option, 0, () => onPlacementError(location, option));
       record(location, option);
       fullTileTiles.add(tileKey);
     }
@@ -133,7 +138,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
           continue;
         quadrantsUsedHere.add(quadrant);
         const option = pick(quarterTile, o => varietyMultiplier(nearbyKeys, o));
-        placeObject(location, baseHeight, option, quadrant, () => onPlacementError(location, option));
+        placeObject(location, groundHeight(baseHeight, slope, quadrant), option, quadrant, () => onPlacementError(location, option));
         record(location, option);
       }
       usedQuadrants.set(tileKey, quadrantsUsedHere);
@@ -250,17 +255,20 @@ function heightMultiplier(height: number, targetHeight: number, sigma: number): 
 
 function placeObject(
   location: CoordsXY,
-  baseHeight: number,
+  ground: number,
   option: PlacementOption,
   quadrant: number,
   onError: () => void) {
   const mapCoords = MapUtilities.toMapCoords(location);
   // On very low land, bury the object only as deep as the map allows
-  const height = Math.max(minPlacementHeight, baseHeight - (option.desc.verticalOffset ?? 0));
+  const height = Math.max(minPlacementHeight, ground - option.desc.verticalOffset);
+  // The game draws supports under objects with an explicit height, which can show on slopes. Placing
+  // on the surface (z = 0) avoids that, like when placing scenery by hand.
+  const z = option.desc.verticalOffset === 0 ? 0 : height << 3;
   const args = <SmallSceneryPlaceArgs>{
     x: mapCoords.x,
     y: mapCoords.y,
-    z: height << 3,
+    z,
     direction: context.getRandom(0, 4),
     object: option.object.index,
     quadrant: quadrant,
