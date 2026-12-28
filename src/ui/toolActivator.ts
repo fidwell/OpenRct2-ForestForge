@@ -1,11 +1,13 @@
 import { button, dropdown, horizontal, label, spinner, store } from "openrct2-flexui";
-import { BrushMode, BrushTool } from "../brushTool";
+import { BrushTool } from "../brushTool";
 import { clamp } from "../helpers/mathUtilities";
 import { SculptTool } from "../sculptTool";
 import { SelectionTool } from "../selectionTool";
+import { requestFill } from "../services/fillAction";
 import { FillSettings } from "../services/fillSettings";
 import { describeMissing } from "../services/loadedScenery";
-import { maxBrushSize, maxDensity } from "../services/sculptAction";
+import { maxDensity } from "../services/sculptAction";
+import { BrushControls } from "./brushControls";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
 
@@ -13,15 +15,12 @@ type ToolType = "fill" | "sculpt";
 
 export class ToolActivator extends WindowTab {
   private activeTool: BrushTool | undefined = undefined;
+  private readonly brush = new BrushControls(() => this.activeTool?.refreshPreview());
   private readonly buttonText = store<string>("Activate tool");
-  private readonly brushSize = store<number>(1);
   private readonly density = store<number>(10);
   private readonly toolType = store<ToolType>("fill");
   private readonly fillPressed = store<boolean>(true);
   private readonly sculptPressed = store<boolean>(false);
-  private readonly brushMode = store<BrushMode>("add");
-  private readonly addModePressed = store<boolean>(true);
-  private readonly removeModePressed = store<boolean>(false);
   private readonly missingObjects = store<string>("");
   private readonly model: PaletteSelectionModel;
 
@@ -29,8 +28,6 @@ export class ToolActivator extends WindowTab {
     super();
     this.model = model;
     this.image = "scenery_trees";
-    this.width = 220;
-    this.height = 230;
     this.content = [
       dropdown({
         items: this.model.names,
@@ -62,21 +59,7 @@ export class ToolActivator extends WindowTab {
           })
         ]
       }),
-      horizontal({
-        content: [
-          label({ text: "Brush size" }),
-          spinner({
-            value: this.brushSize,
-            minimum: 1,
-            maximum: maxBrushSize,
-            step: 1,
-            onChange: (value: number) => {
-              this.brushSize.set(clamp(Math.floor(value), 1, maxBrushSize));
-              this.activeTool?.refreshPreview();
-            }
-          })
-        ]
-      }),
+      this.brush.sizeRow(),
       horizontal({
         content: [
           label({ text: "Density" }),
@@ -91,23 +74,7 @@ export class ToolActivator extends WindowTab {
           })
         ]
       }),
-      horizontal({
-        content: [
-          label({ text: "Mode" }),
-          button({
-            height: 18,
-            text: "Add",
-            isPressed: this.addModePressed,
-            onClick: () => this.setBrushMode("add")
-          }),
-          button({
-            height: 18,
-            text: "Remove",
-            isPressed: this.removeModePressed,
-            onClick: () => this.setBrushMode("remove")
-          })
-        ]
-      }),
+      this.brush.modeRow(),
       button({
         text: this.buttonText,
         height: "28px",
@@ -134,8 +101,9 @@ export class ToolActivator extends WindowTab {
             return;
           }
           this.refreshMissingObjects();
-          // If this succeeds, the tool cancels itself, which resets the button
-          this.activeTool.apply(new FillSettings(palette, this.density.get()));
+          if (requestFill(this.activeTool.tiles, new FillSettings(palette, this.density.get()))) {
+            this.cancelActiveTool();
+          }
         }
       })
     ];
@@ -149,13 +117,6 @@ export class ToolActivator extends WindowTab {
 
   private refreshMissingObjects(): void {
     this.missingObjects.set(describeMissing(this.model.getSelectedPalette()));
-  }
-
-  private setBrushMode(mode: BrushMode): void {
-    this.brushMode.set(mode);
-    this.addModePressed.set(mode === "add");
-    this.removeModePressed.set(mode === "remove");
-    this.activeTool?.refreshPreview();
   }
 
   private setToolType(type: ToolType): void {
@@ -172,11 +133,10 @@ export class ToolActivator extends WindowTab {
   }
 
   private activateTool(): void {
-    const getBrushSize = () => this.brushSize.get();
-    const getBrushMode = () => this.brushMode.get();
+    const { getSize, getMode } = this.brush;
     const tool = this.toolType.get() === "fill"
-      ? new SelectionTool("forestForge", "tree_down", getBrushSize, getBrushMode)
-      : new SculptTool("forestForgeSculpt", "tree_down", getBrushSize, getBrushMode,
+      ? new SelectionTool("forestForge", "tree_down", getSize, getMode)
+      : new SculptTool("forestForgeSculpt", "tree_down", getSize, getMode,
         () => this.density.get(), () => this.model.getSelectedPalette());
     tool.onCancel = () => {
       this.activeTool = undefined;

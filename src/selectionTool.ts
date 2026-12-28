@@ -1,17 +1,13 @@
 import { BrushTool } from "./brushTool";
 import { MapUtilities } from "./helpers/mapUtilities";
-import { requestFill } from "./services/fillAction";
-import { FillSettings } from "./services/fillSettings";
 
-/** Selects tiles, which are then filled all at once. */
+/** Selects tiles, to do something with all of them at once. */
 export class SelectionTool extends BrushTool {
   private selection: CoordsXY[] = [];
   private readonly selectionKeys = new Set<string>();
 
-  apply(settings: FillSettings): void {
-    if (requestFill(this.selection, settings)) {
-      this.cancel();
-    }
+  get tiles(): CoordsXY[] {
+    return this.selection;
   }
 
   protected override reset(): void {

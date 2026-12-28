@@ -47,7 +47,14 @@ export class PaletteEditor {
   // ---- Palettes ----
 
   createPalette(): void {
-    showRenamer("", name => this.savePalette(this.newPalette(name, [])));
+    showRenamer("", name => this.addPalette(name, []));
+  }
+
+  /** @returns The name that the palette was given, since the preferred one may be taken. */
+  addPalette(preferredName: string, objects: SceneryDesc[]): string {
+    const palette = this.newPalette(preferredName, objects);
+    this.savePalette(palette);
+    return palette.name;
   }
 
   renamePalette(): void {
@@ -58,12 +65,12 @@ export class PaletteEditor {
         return;
       stopEyedropper();
       StorageService.removePalette(target.name);
-      this.savePalette(this.newPalette(name, palette.objects));
+      this.addPalette(name, palette.objects);
     });
   }
 
   copyPalette(): void {
-    this.savePalette(this.newPalette(`${this.palette.name} copy`, this.palette.objects));
+    this.addPalette(`${this.palette.name} copy`, this.palette.objects);
   }
 
   deletePalette(): void {

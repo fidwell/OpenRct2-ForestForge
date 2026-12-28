@@ -19,9 +19,10 @@ const objects = [
   { identifier: "test.scenery_small.colourable", flags: 1 << 10, height: 24 },
   { identifier: "test.scenery_small.two_colours", flags: 1 << 10 | 1 << 19, height: 24 },
   { identifier: "test.scenery_small.three_colours", flags: 1 << 10 | 1 << 19 | 1 << 29, height: 24 },
-  { identifier: "test.scenery_small.only_tertiary", flags: 1 << 29, height: 24 }
+  { identifier: "test.scenery_small.only_tertiary", flags: 1 << 29, height: 24 },
+  { identifier: "test.scenery_small.tall", flags: 1 << 0, height: 140 }
 ].map((object, index) => ({ ...object, index, name: object.identifier.split(".").pop() }));
-export const [full, quarter, colourable, twoColours, threeColours, onlyTertiary] = objects;
+export const [full, quarter, colourable, twoColours, threeColours, onlyTertiary, tall] = objects;
 
 export function sceneryDesc(object, { weight = 1, primaryColour = defaultColour, verticalOffset = 0, secondaryColour = 0, tertiaryColour = 0 } = {}) {
   return { identifier: object.identifier, weight, primaryColour, secondaryColour, tertiaryColour, verticalOffset };
@@ -225,12 +226,18 @@ export class Game {
       this.#tileGeneration++;
       this.placed.push(args);
       const [x, y] = [args.x / 32, args.y / 32];
+      const { baseZ: landZ, slope } = this.surface(x, y);
+      const position = objects[args.object].flags & 1 ? [16, 16] : quadrantCentres[args.quadrant];
+      const baseZ = args.z || Math.floor(tileElementHeight(landZ, slope, ...position) / 8) * 8;
       this.addElement(x, y, {
         type: "small_scenery",
         object: args.object,
         quadrant: args.quadrant,
         primaryColour: args.primaryColour,
-        baseZ: args.z === 0 ? this.surface(x, y).baseZ : args.z
+        secondaryColour: args.secondaryColour,
+        tertiaryColour: args.tertiaryColour,
+        baseZ,
+        baseHeight: baseZ / 8
       });
       return true;
     }
@@ -306,7 +313,7 @@ export class Game {
       },
       openWindow: desc => {
         const allWidgets = [...(desc.widgets ?? []), ...(desc.tabs ?? []).flatMap(t => t.widgets ?? [])];
-        const window = {
+        const window = Object.defineProperties({
           desc,
           /** The widgets the player can see, so not those on other tabs. */
           get widgets() {
@@ -315,15 +322,13 @@ export class Game {
           tabIndex: 0,
           x: 0,
           y: 0,
-          width: desc.width,
-          height: desc.height,
           findWidget: name => allWidgets.find(w => w.name === name),
           bringToFront() { },
           close: () => {
             this.#windows = this.#windows.filter(w => w !== window);
             desc.onClose?.();
           }
-        };
+        }, sizeProperties(desc));
         this.#windows.push(window);
         return window;
       }
@@ -483,6 +488,81 @@ export class Game {
   stored(name) {
     return this.storage.find(p => p.name === name);
   }
+}
+
+// Follows WindowSetResize, WindowResizeByDelta and ScWindow.cpp
+function sizeProperties(desc) {
+  const size = { Width: desc.width, Height: desc.height };
+  const min = { Width: desc.minWidth ?? desc.width, Height: desc.minHeight ?? desc.height };
+  const max = { Width: desc.maxWidth ?? desc.width, Height: desc.maxHeight ?? desc.height };
+  const isResizable = () => min.Width !== max.Width || min.Height !== max.Height;
+  const clampSize = (axis, value) => { size[axis] = Math.min(Math.max(value, min[axis]), max[axis]); };
+  const setLimits = (axis, a, b) => {
+    // Limits in the wrong order are swapped, so raising the minimum above the maximum doesn't work
+    min[axis] = Math.min(a, b);
+    max[axis] = Math.max(a, b);
+    clampSize(axis, size[axis]);
+  };
+  const properties = { isResizable: { get: isResizable } };
+  for (const axis of ["Width", "Height"]) {
+    properties[axis.toLowerCase()] = {
+      get: () => size[axis],
+      set: value => isResizable() ? clampSize(axis, value) : setLimits(axis, value, value)
+    };
+    properties[`min${axis}`] = { get: () => min[axis], set: value => setLimits(axis, value, max[axis]) };
+    properties[`max${axis}`] = { get: () => max[axis], set: value => setLimits(axis, min[axis], value) };
+  }
+  return properties;
+}
+
+export const quadrantCentres = [[8, 8], [8, 24], [24, 24], [24, 8]];
+
+// Copied as literally as possible from TileElementHeight in OpenRCT2 (src/openrct2/world/Map.cpp)
+export function tileElementHeight(height, slope, xl, yl) {
+  const extraHeight = (slope & 16) >> 4;
+  slope &= 15;
+  let quad = 0;
+  let quadExtra = 0;
+
+  // One corner up
+  switch (slope) {
+    case 1: quad = xl + yl - 32; break;
+    case 2: quad = xl - yl; break;
+    case 4: quad = 32 - yl - xl; break;
+    case 8: quad = yl - xl; break;
+  }
+  if (quad > 0)
+    height += Math.trunc(quad / 2);
+
+  // One side up
+  switch (slope) {
+    case 3: height += Math.trunc(xl / 2); break;
+    case 6: height += Math.trunc((32 - yl) / 2); break;
+    case 9: height += Math.trunc(yl / 2); break;
+    case 12: height += Math.trunc((32 - xl) / 2); break;
+  }
+
+  // One corner down
+  if ([7, 11, 13, 14].includes(slope)) {
+    switch (slope) {
+      case 7: quadExtra = xl + 32 - yl; quad = xl - yl; break;
+      case 11: quadExtra = xl + yl; quad = xl + yl - 32; break;
+      case 13: quadExtra = 32 - xl + yl; quad = yl - xl; break;
+      case 14: quadExtra = (32 - xl) + (32 - yl); quad = 32 - yl - xl; break;
+    }
+    if (extraHeight)
+      return height + Math.trunc(quadExtra / 2);
+    height += 16;
+    if (quad < 0)
+      height += Math.trunc(quad / 2);
+  }
+
+  // Valleys
+  if (slope === 10)
+    height += Math.trunc(Math.abs(xl - yl) / 2);
+  if (slope === 5)
+    height += Math.trunc(Math.abs(xl + yl - 32) / 2);
+  return height;
 }
 
 /** A server and two clients. Player 1 is on the first client and player 2 on the second. */

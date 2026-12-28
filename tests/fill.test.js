@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { full, Game, palette, quarter, sceneryDesc } from "./harness.js";
+import { full, Game, palette, quadrantCentres, quarter, sceneryDesc, tileElementHeight } from "./harness.js";
 
 const tileOf = p => `${p.x / 32},${p.y / 32}`;
 const filledTiles = game => new Set(game.placed.map(tileOf));
@@ -75,62 +75,13 @@ test("buries objects at the same depth on every kind of slope", () => {
   const game = new Game({ palettes }).setLand((x, y) => ({ baseHeight, slope: slopeAt(x, y) }));
   game.apply({ from: 1, to: 18 }).tick();
 
-  const positions = [[8, 8], [8, 24], [24, 24], [24, 8]];
   const seen = new Set();
   for (const p of game.placed) {
     const slope = slopeAt(p.x / 32, p.y / 32);
-    const [x, y] = p.object === full.index ? [16, 16] : positions[p.quadrant];
+    const [x, y] = p.object === full.index ? [16, 16] : quadrantCentres[p.quadrant];
     const expected = Math.floor(tileElementHeight(baseHeight * 8, slope, x, y) / 8) - offset;
     assert.equal(p.z / 8, expected, `slope ${slope} at ${x},${y}`);
     seen.add(`${slope} ${x},${y}`);
   }
   assert.equal(seen.size, slopes.length * 5, "every slope and position should be tested");
 });
-
-// Copied as literally as possible from TileElementHeight in OpenRCT2 (src/openrct2/world/Map.cpp)
-function tileElementHeight(height, slope, xl, yl) {
-  const extraHeight = (slope & 16) >> 4;
-  slope &= 15;
-  let quad = 0;
-  let quadExtra = 0;
-
-  // One corner up
-  switch (slope) {
-    case 1: quad = xl + yl - 32; break;
-    case 2: quad = xl - yl; break;
-    case 4: quad = 32 - yl - xl; break;
-    case 8: quad = yl - xl; break;
-  }
-  if (quad > 0)
-    height += Math.trunc(quad / 2);
-
-  // One side up
-  switch (slope) {
-    case 3: height += Math.trunc(xl / 2); break;
-    case 6: height += Math.trunc((32 - yl) / 2); break;
-    case 9: height += Math.trunc(yl / 2); break;
-    case 12: height += Math.trunc((32 - xl) / 2); break;
-  }
-
-  // One corner down
-  if ([7, 11, 13, 14].includes(slope)) {
-    switch (slope) {
-      case 7: quadExtra = xl + 32 - yl; quad = xl - yl; break;
-      case 11: quadExtra = xl + yl; quad = xl + yl - 32; break;
-      case 13: quadExtra = 32 - xl + yl; quad = yl - xl; break;
-      case 14: quadExtra = (32 - xl) + (32 - yl); quad = 32 - yl - xl; break;
-    }
-    if (extraHeight)
-      return height + Math.trunc(quadExtra / 2);
-    height += 16;
-    if (quad < 0)
-      height += Math.trunc(quad / 2);
-  }
-
-  // Valleys
-  if (slope === 10)
-    height += Math.trunc(Math.abs(xl - yl) / 2);
-  if (slope === 5)
-    height += Math.trunc(Math.abs(xl + yl - 32) / 2);
-  return height;
-}

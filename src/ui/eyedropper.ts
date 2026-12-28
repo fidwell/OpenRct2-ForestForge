@@ -1,5 +1,5 @@
 import { MapUtilities } from "../helpers/mapUtilities";
-import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../helpers/sceneryColours";
+import { usedColours } from "../helpers/sceneryColours";
 import SceneryDesc from "../palettes/sceneryDesc";
 
 const toolId = "forest-forge-picker";
@@ -40,12 +40,5 @@ function findScenery(args: ToolEventArgs): SceneryDesc | undefined {
   if (element?.type !== "small_scenery")
     return undefined;
   const object = objectManager.getObject("small_scenery", element.object);
-  if (!object)
-    return undefined;
-
-  return new SceneryDesc(object.identifier, 1, {
-    primaryColour: hasPrimaryColour(object) ? element.primaryColour : undefined,
-    secondaryColour: hasSecondaryColour(object) ? element.secondaryColour : undefined,
-    tertiaryColour: hasTertiaryColour(object) ? element.tertiaryColour : undefined
-  });
+  return object ? new SceneryDesc(object.identifier, 1, usedColours(element, object)) : undefined;
 }

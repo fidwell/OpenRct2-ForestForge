@@ -15,3 +15,12 @@ export function hasSecondaryColour(object: SmallSceneryObject): boolean {
 export function hasTertiaryColour(object: SmallSceneryObject): boolean {
   return (object.flags & tertiaryColourFlag) !== 0;
 }
+
+/** Returns the colours of an element on the map, leaving out any that its object doesn't use. */
+export function usedColours(element: SmallSceneryElement, object: SmallSceneryObject) {
+  return {
+    primaryColour: hasPrimaryColour(object) ? element.primaryColour : undefined,
+    secondaryColour: hasSecondaryColour(object) ? element.secondaryColour : undefined,
+    tertiaryColour: hasTertiaryColour(object) ? element.tertiaryColour : undefined
+  };
+}

@@ -10,6 +10,7 @@ export abstract class BrushTool {
   private turnedOnGridlines = false;
 
   onCancel?: () => void;
+  onStrokeEnd?: () => void;
 
   constructor(
     private readonly name: string,
@@ -93,6 +94,7 @@ export abstract class BrushTool {
     this.isDragging = false;
     this.hoverTile = toTile(args);
     this.updateHighlight();
+    this.onStrokeEnd?.();
   }
 
   private move(args: ToolEventArgs): void {

@@ -1,4 +1,5 @@
 import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, Store, vertical } from "openrct2-flexui";
+import SceneryDesc from "../palettes/sceneryDesc";
 import { PaletteEditor } from "./paletteEditor";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
@@ -19,6 +20,7 @@ export class PaletteList extends WindowTab {
       frameCount: 7,
       frameDuration: 4,
     } as ImageAnimation;
+    // Its lists stretch, so it can't fit its content like the other tabs
     this.width = 350;
     this.height = 480;
     this.content = [
@@ -145,6 +147,11 @@ export class PaletteList extends WindowTab {
         ]
       })
     ];
+  }
+
+  /** Saves and selects a new palette. */
+  addPalette(name: string, objects: SceneryDesc[]): string {
+    return this.editor.addPalette(name, objects);
   }
 
   cancelPendingActions(): void {

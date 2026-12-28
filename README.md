@@ -25,13 +25,15 @@ For multiplayer, install the plugin on the server. Players who join get it autom
 There are two tools:
 
 - **Fill**: select an area, then click **Apply** to fill it all at once. Use **Remove** mode to unselect tiles.
-- **Sculpt**: grow a forest while you drag. It blends in with nearby scenery and never replaces any. Use **Remove** mode to clear the palette's objects.
+- **Sculpt**: grow a forest while you drag. It blends in with nearby scenery and never replaces any. Use **Remove** mode to clear scenery (only touching items in the selected palette).
 
 Tiles that are under water or already have something else on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
 
 ### Custom palettes
 
 Use the second tab to create a palette, or copy a built-in one to edit. To add an object, click the eyedropper, then click a piece of small scenery in your park. You can set each object's weight (how often it appears), vertical offset (how deep it's buried), and colours.
+
+Or use the third tab to make a palette from scenery that is already in your park: activate the tool, paint over the scenery, and click **Create palette**.
 
 ## Credits
 
