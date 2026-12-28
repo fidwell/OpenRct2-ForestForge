@@ -8,10 +8,8 @@ let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 
 const paletteSelection = new PaletteSelectionModel();
 const toolActivator = new ToolActivator(paletteSelection);
-const tabs = [
-  toolActivator,
-  new PaletteList(paletteSelection, () => toolActivator.cancelActiveTool())
-];
+const paletteList = new PaletteList(paletteSelection, () => toolActivator.cancelActiveTool());
+const tabs = [toolActivator, paletteList];
 
 const pluginWindow = tabwindow({
   title: "Forest Forge",
@@ -22,6 +20,7 @@ const pluginWindow = tabwindow({
     isWindowOpen = false;
     windowHandle = undefined;
     toolActivator.cancelActiveTool();
+    paletteList.cancelPendingActions();
   }
 });
 

@@ -6,10 +6,12 @@ import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
 import StorageService from "../services/storageService";
-import showConfirm from "./confirm";
-import { PaletteSelectionModel } from "./paletteSelection";
-import showRenamer from "./renamer";
+import showConfirm, { closeConfirm } from "./confirm";
+import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
+import showRenamer, { closeRenamer } from "./renamer";
 import { WindowTab } from "./windowTab";
+
+const pickerToolId = "forest-forge-picker";
 
 export class PaletteList extends WindowTab {
   private readonly model: PaletteSelectionModel;
@@ -64,11 +66,14 @@ export class PaletteList extends WindowTab {
           tooltip: "Rename selected palette",
           disabled: this.selectedPaletteIsBuiltIn,
           onClick: () => {
-            const p = this.selectedPalette.get()
-            const oldName = p.name;
-            showRenamer(oldName, (name: string) => {
-              StorageService.removePalette(oldName);
-              const newPalette = new Palette(PaletteFactory.uniqueName(name), this.cloneObjects(p.objects), PaletteType.Custom);
+            const target = this.selectedPaletteRef();
+            showRenamer(target.name, (name: string) => {
+              const palette = this.findEditablePalette(target);
+              if (!palette)
+                return;
+              this.cancelPicker();
+              StorageService.removePalette(target.name);
+              const newPalette = new Palette(PaletteFactory.uniqueName(name), this.cloneObjects(palette.objects), PaletteType.Custom);
               this.model.requestSelection({ name: newPalette.name, type: newPalette.type });
               this.savePalette(newPalette);
             });
@@ -94,12 +99,20 @@ export class PaletteList extends WindowTab {
           tooltip: "Delete selected palette",
           disabled: this.selectedPaletteIsBuiltIn,
           onClick: () => {
-            const selected = this.selectedPalette.get();
-            showConfirm(`Delete palette "${selected.name}"?`, () => {
+            const target = this.selectedPaletteRef();
+            showConfirm(`Delete palette "${target.name}"?`, () => {
+              const palette = this.findEditablePalette(target);
+              if (!palette)
+                return;
               const index = this.model.selectedIndex.get();
-              StorageService.removePalette(selected.name);
-              this.model.refresh();
-              this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
+              const wasSelected = this.model.getSelectedPalette() === palette;
+              this.cancelPicker();
+              StorageService.removePalette(target.name);
+              if (wasSelected) {
+                this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
+                // The index may be unchanged, in which case its subscribers aren't notified
+                this.showPaletteAtIndex(this.model.selectedIndex.get());
+              }
             });
           }
         })
@@ -128,11 +141,13 @@ export class PaletteList extends WindowTab {
             tooltip: "Add a new object by selecting from the map",
             disabled: this.noPaletteSelected,
             onClick: () => {
+              const target = this.selectedPaletteRef();
               this.beforePicker();
               this.usePickerTool((identifier: string) => {
-                const palette = this.selectedPalette.get();
-                const object = new SceneryDesc(identifier, 1);
-                palette.objects.push(object);
+                const palette = this.findEditablePalette(target);
+                if (!palette)
+                  return;
+                palette.objects.push(new SceneryDesc(identifier, 1));
                 this.savePalette(palette, palette.objects.length - 1);
               })
             }
@@ -185,10 +200,16 @@ export class PaletteList extends WindowTab {
                     tooltip: "Change this object by selecting from the map",
                     disabled: this.entryDisabled,
                     onClick: () => {
+                      const target = this.selectedPaletteRef();
+                      const index = this.selectedObjectIndex;
                       this.beforePicker();
-              this.usePickerTool((identifier: string) => {
-                        this.selectedObjectIdentifier.set(identifier);
-                        this.saveObject();
+                      this.usePickerTool((identifier: string) => {
+                        const palette = this.findEditablePalette(target);
+                        const object = palette?.objects[index];
+                        if (!palette || !object)
+                          return;
+                        palette.objects[index] = new SceneryDesc(identifier, object.weight, object.primaryColour, object.verticalOffset);
+                        this.savePalette(palette, index);
                       })
                     }
                   }),
@@ -214,20 +235,20 @@ export class PaletteList extends WindowTab {
                     tooltip: "Delete selected object",
                     disabled: this.entryDisabled,
                     onClick: () => {
-                      const palette = this.selectedPalette.get();
+                      const target = this.selectedPaletteRef();
                       const index = this.selectedObjectIndex;
-                      const object = palette.objects[index];
+                      const object = this.selectedPalette.get().objects[index];
                       if (!object)
                         return;
                       const label = identifierHelper(object.identifier);
                       showConfirm(`Delete object "${label}"?`, () => {
-                        const currentPalette = this.selectedPalette.get();
-                        if (index < 0 || index >= currentPalette.objects.length)
+                        const palette = this.findEditablePalette(target);
+                        // The object may have been swapped for another one while the dialog was open
+                        if (!palette || palette.objects[index]?.identifier !== object.identifier)
                           return;
-                        currentPalette.objects.splice(index, 1);
-                        this.selectedObjectIndex = -1;
-                        this.entryDisabled.set(true);
-                        this.savePalette(currentPalette);
+                        this.cancelPicker(); // It may be targeting an index that is about to shift
+                        palette.objects.splice(index, 1);
+                        this.savePalette(palette);
                       });
                     }
                   })
@@ -296,27 +317,7 @@ export class PaletteList extends WindowTab {
 
     this.model.names.subscribe(() => this.refreshPaletteList());
 
-    this.model.selectedIndex.subscribe((index) => {
-      const palette = index >= 0 ? this.model.getPalettes()[index] : undefined;
-      if (!palette) {
-        this.noPaletteSelected.set(true);
-        this.selectedPaletteIsBuiltIn.set(true);
-        this.clearObjectList();
-        this.selectedPalette.set(new Palette("", []));
-        return;
-      }
-
-      this.noPaletteSelected.set(false);
-      this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
-      this.clearObjectDetails();
-      this.selectedPalette.set(new Palette("", [])); // force list refresh
-      this.selectedPalette.set(palette);
-      if (palette.type !== PaletteType.BuiltIn && palette.objects.length > 0) {
-        this.selectObjectByIndex(0, palette);
-      } else {
-        this.updatePaletteHint(palette);
-      }
-    });
+    this.model.selectedIndex.subscribe((index) => this.showPaletteAtIndex(index));
 
     this.selectedPalette.subscribe((b) => {
       const objectArray = b.objects.map((o: SceneryDesc, i: number) => {
@@ -338,12 +339,54 @@ export class PaletteList extends WindowTab {
     this.model.selectIndex(this.model.selectedIndex.get());
   }
 
+  public cancelPendingActions(): void {
+    this.cancelPicker();
+    closeConfirm();
+    closeRenamer();
+  }
+
+  private showPaletteAtIndex(index: number): void {
+    const palette = index >= 0 ? this.model.getPalettes()[index] : undefined;
+    if (!palette) {
+      this.noPaletteSelected.set(true);
+      this.selectedPaletteIsBuiltIn.set(true);
+      this.clearObjectList();
+      this.selectedPalette.set(new Palette("", []));
+      return;
+    }
+
+    this.noPaletteSelected.set(false);
+    this.selectedPaletteIsBuiltIn.set(palette.type === PaletteType.BuiltIn);
+    this.clearObjectDetails();
+    this.selectedPalette.set(new Palette("", [])); // force list refresh
+    this.selectedPalette.set(palette);
+    if (palette.type !== PaletteType.BuiltIn && palette.objects.length > 0) {
+      this.selectObjectByIndex(0, palette);
+    } else {
+      this.updatePaletteHint(palette);
+    }
+  }
+
+  private selectedPaletteRef(): PaletteRef {
+    const { name, type } = this.selectedPalette.get();
+    return { name, type };
+  }
+
+  // Actions that finish later (picker, dialogs) must look up their target again, since the
+  // selection may have changed and palettes are re-created whenever storage changes.
+  private findEditablePalette(ref: PaletteRef): Palette | undefined {
+    if (ref.type === PaletteType.BuiltIn)
+      return undefined;
+    return this.model.getPalettes().find(p => p.name === ref.name && p.type === ref.type);
+  }
+
   private clearObjectList() {
     this.paletteObjects.set([]);
     this.clearObjectDetails();
   }
 
   private clearObjectDetails() {
+    this.selectedObjectIndex = -1;
     this.entryDisabled.set(true);
     this.selectedObjectIdentifier.set("");
     this.selectedObjectWeight.set(0);
@@ -423,6 +466,8 @@ export class PaletteList extends WindowTab {
 
   private saveObject() {
     const selectedPalette = this.selectedPalette.get();
+    if (selectedPalette.type === PaletteType.BuiltIn)
+      return;
     if (this.selectedObjectIndex < 0 || this.selectedObjectIndex >= selectedPalette.objects.length)
       return;
 
@@ -438,9 +483,14 @@ export class PaletteList extends WindowTab {
     return objects.map(o => new SceneryDesc(o.identifier, o.weight, o.primaryColour, o.verticalOffset));
   }
 
+  private cancelPicker(): void {
+    if (ui.tool?.id === pickerToolId)
+      ui.tool.cancel();
+  }
+
   private usePickerTool(callback: (identifier: string) => any) {
     ui.activateTool(<ToolDesc>{
-      id: "forest-forge-picker",
+      id: pickerToolId,
       cursor: "cross_hair",
       onDown: (e) => {
         if (!e.mapCoords || e.tileElementIndex === undefined)
@@ -458,7 +508,7 @@ export class PaletteList extends WindowTab {
           return;
 
         callback(asObject.identifier);
-        ui.tool?.cancel();
+        this.cancelPicker();
       },
     });
   }

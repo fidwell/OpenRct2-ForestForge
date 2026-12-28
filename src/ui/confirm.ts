@@ -46,6 +46,10 @@ const confirmWindow = window({
 
 let windowHandle: ReturnType<typeof confirmWindow.open> | undefined;
 
+export function closeConfirm(): void {
+  windowHandle?.close();
+}
+
 export default function showConfirm(messageText: string, onConfirm: () => void): void {
   _onConfirm = onConfirm;
   message.set(messageText);

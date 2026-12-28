@@ -59,6 +59,10 @@ const renamerWindow = window({
 
 let windowHandle: ReturnType<typeof renamerWindow.open> | undefined;
 
+export function closeRenamer(): void {
+  windowHandle?.close();
+}
+
 export default function showRenamer(initial: string, callback: (result: string) => any): void {
   _callback = callback;
   nameValue.set(initial);
