@@ -31,8 +31,8 @@ export class ObjectDetails {
   readonly colourSlots = [this.primaryColour, this.secondaryColour, this.tertiaryColour];
 
   /** Shows an object, or nothing. */
-  show(desc: SceneryDesc | undefined): void {
-    this.isDisabled.set(!desc);
+  show(desc: SceneryDesc | undefined, isReadOnly: boolean): void {
+    this.isDisabled.set(!desc || isReadOnly);
     this.identifier.set(desc?.identifier ?? "");
     this.weight.set(desc?.weight ?? 0);
     this.verticalOffset.set(desc?.verticalOffset ?? 0);

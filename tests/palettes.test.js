@@ -271,7 +271,7 @@ test("the highlighted rows follow what is being edited", () => {
   game.selectPalette("BBB");
   assert.deepEqual(game.highlightedRows, [2, 0]);
   game.selectPalette("Desert");
-  assert.deepEqual(game.highlightedRows, [game.paletteNames.indexOf("Desert"), undefined]);
+  assert.deepEqual(game.highlightedRows, [game.paletteNames.indexOf("Desert"), 0]);
 });
 
 test("the name dialog starts with the current name, and ignores blank ones", () => {
@@ -285,4 +285,49 @@ test("the name dialog starts with the current name, and ignores blank ones", () 
   assert.equal(game.textInput.initialValue, "");
   game.enterName(" BBB ");
   assert.deepEqual(game.storage.map(p => p.name), ["AAA", "BBB"]);
+});
+
+test("the objects of a built-in palette can be viewed, but not changed", () => {
+  const game = editorWith(palette("AAA", sceneryDesc(full)));
+  const [first, second] = [full, threeColours];
+  game.selectPalette("Desert");
+  const list = game.window("Forest Forge").widgets.filter(w => w.type === "listview")[1];
+  assert.ok(!list.isDisabled);
+
+  // Load two of the palette's objects, so that they have a preview
+  const identifiersShown = [0, 1].map(index => {
+    game.selectObject(index);
+    assert.equal(game.highlightedRows[1], index);
+    return game.window("Forest Forge").widgets.filter(w => w.type === "groupbox")[1].text;
+  });
+  assert.notEqual(...identifiersShown);
+  game.availableObjects = [first, second].map((object, index) => ({ ...object, identifier: identifiersShown[index] }));
+  game.selectObject(0);
+  assert.deepEqual(game.preview.map(image => image.id), [first.baseImageId]);
+  game.selectObject(1);
+  assert.deepEqual(game.preview.map(image => image.id), [second.baseImageId]);
+
+  const { widgets } = game.window("Forest Forge");
+  const isEditor = w => ["spinner", "colourpicker"].includes(w.type) || [addObject, changeObject, "Duplicate selected object", "Delete selected object"].includes(w.tooltip);
+  assert.equal(widgets.filter(isEditor).length, 9);
+  assert.ok(widgets.filter(isEditor).every(w => w.isDisabled));
+
+  // Even if a click gets through, nothing changes
+  game.selectPalette("AAA");
+  game.selectPalette("Desert"); // Also lists the objects that are loaded now
+  const before = structuredClone(game.objectRows);
+  for (const widget of widgets.filter(isEditor)) {
+    widget.onClick?.();
+    widget.onIncrement?.();
+    widget.onChange?.(5);
+  }
+  assert.equal(game.window("Confirm delete"), undefined);
+  game.ui.tool?.cancel();
+  game.selectPalette("AAA");
+  game.selectPalette("Desert");
+  assert.deepEqual(structuredClone(game.objectRows), before);
+  assert.deepEqual(game.storage.map(p => p.name), ["AAA"]);
+
+  game.selectPalette("AAA");
+  assert.ok(widgets.filter(w => isEditor(w) && w.type !== "colourpicker").every(w => !w.isDisabled));
 });

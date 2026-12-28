@@ -45,7 +45,7 @@ export class PaletteTab extends WindowTab {
         disabled: editor.isReadOnly,
         content: [
           iconButton("eyedropper", "Add a new object by selecting from the map",
-            () => editor.togglePickNew(), editor.hasNoPalette, editor.isPickingNew),
+            () => editor.togglePickNew(), editor.isReadOnly, editor.isPickingNew),
           listview({
             columns: [{
               header: "Name",
@@ -63,7 +63,6 @@ export class PaletteTab extends WindowTab {
               width: 25
             }],
             items: editor.objectRows,
-            disabled: editor.isReadOnly,
             canSelect: true,
             selectedCell: editor.selectedObjectCell,
             isStriped: true,

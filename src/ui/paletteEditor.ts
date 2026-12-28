@@ -94,8 +94,6 @@ export class PaletteEditor {
   // ---- Objects ----
 
   selectObject(index: number): void {
-    if (this.isReadOnly.get())
-      return;
     this.showObject(index);
     this.stopPickingIfSelectionChanged();
   }
@@ -111,7 +109,7 @@ export class PaletteEditor {
   duplicateObject(): void {
     const { objects } = this.palette;
     const object = objects[this.objectIndex];
-    if (!object)
+    if (this.isReadOnly.get() || !object)
       return;
     objects.push(object);
     this.savePalette(this.palette, objects.length - 1);
@@ -121,7 +119,7 @@ export class PaletteEditor {
     const target = this.selectedPaletteRef();
     const index = this.objectIndex;
     const object = this.palette.objects[index];
-    if (!object)
+    if (this.isReadOnly.get() || !object)
       return;
     showConfirm(`Delete object "${identifierHelper(object.identifier)}"?`, () => {
       const palette = this.findEditablePalette(target);
@@ -221,14 +219,14 @@ export class PaletteEditor {
     this.palette = palette ?? noPalette;
     this.hasNoPalette.set(!palette);
     this.isReadOnly.set(!palette || palette.type === PaletteType.BuiltIn);
-    this.showObject(this.isReadOnly.get() ? -1 : objectIndex);
+    this.showObject(objectIndex);
     this.refreshObjects();
   }
 
   private showObject(index: number): void {
     const object = this.palette.objects[index];
     this.objectIndex = object ? index : -1;
-    this.objectDetails.show(object);
+    this.objectDetails.show(object, this.isReadOnly.get());
     this.highlightObject();
   }
 
