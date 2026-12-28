@@ -240,6 +240,7 @@ export class PaletteList extends WindowTab {
                     disabled: this.entryDisabled
                   }),
                   spinner({
+                    tooltip: "Relative frequency this object will appear",
                     minimum: 1,
                     maximum: 9,
                     value: this.selectedObjectWeight,
@@ -258,6 +259,7 @@ export class PaletteList extends WindowTab {
                     disabled: this.entryDisabled
                   }),
                   spinner({
+                    tooltip: "The number of units to bury this object in the ground (higher = deeper)",
                     minimum: 0,
                     maximum: 9,
                     value: this.selectedObjectVoffset,
