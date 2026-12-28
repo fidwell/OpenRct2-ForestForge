@@ -290,6 +290,7 @@ export class Game {
       mainViewport: { visibilityFlags: 0 },
       tileSelection: { tiles: [] },
       tool: null,
+      showTextInput: desc => { this.textInput = desc; },
       registerMenuItem: (_, callback) => { this.openPlugin = callback; },
       showError: (_, message) => { this.errors.push(message); },
       activateTool: desc => {
@@ -446,6 +447,11 @@ export class Game {
     return this.#lists[0].items.map(item => item[0]);
   }
 
+  /** The highlighted row of the palette list and of the object list. */
+  get highlightedRows() {
+    return this.#lists.map(list => list.selectedCell?.row);
+  }
+
   /** The rows of the selected palette's object list. */
   get objectRows() {
     return this.#lists[1].items;
@@ -461,9 +467,11 @@ export class Game {
     this.#lists[1].onClick(index, 1);
   }
 
+  /** Confirms the game's text input window. */
   enterName(name) {
-    this.window("Palette name").widgets.find(w => w.type === "textbox").onChange(name);
-    this.click("OK");
+    const { callback } = this.textInput;
+    this.textInput = undefined;
+    callback(name);
   }
 
   /** Uses the active eyedropper on a new piece of scenery. */

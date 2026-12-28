@@ -36,21 +36,46 @@ test("changing an object keeps its weight and vertical offset", () => {
   assert.deepEqual(game.stored("AAA").objects, [sceneryDesc(colourable, { weight: 4, primaryColour: 9, verticalOffset: 2 })]);
 });
 
-test("the eyedropper edits the palette it was started from", () => {
-  for (const [button, expected] of [[addObject, [full, quarter]], [changeObject, [quarter]]]) {
-    for (const other of ["BBB", "Desert"]) {
-      const game = editorWith(palette("AAA", sceneryDesc(full)), palette("BBB", sceneryDesc(full)));
-      game.selectPalette(other);
-      const rowsBefore = structuredClone(game.objectRows);
-      game.selectPalette("AAA");
-
-      game.click(button);
-      game.selectPalette(other);
-      game.pick(quarter);
-      assert.deepEqual(identifiers(game.stored("AAA")), expected.map(o => o.identifier));
-      game.selectPalette(other);
-      assert.deepEqual(structuredClone(game.objectRows), rowsBefore, `${other} should not change`);
+test("the eyedropper stops when the selection changes", () => {
+  const changes = {
+    "another object": game => game.selectObject(1),
+    "another palette": game => game.selectPalette("BBB"),
+    "a built-in palette": game => game.selectPalette("Desert"),
+    "another palette on the main tab": game => {
+      game.showTab(0);
+      game.window("Forest Forge").widgets.find(w => w.type === "dropdown").onChange(1);
+    },
+    "a duplicated object": game => game.click("Duplicate selected object"),
+    "a copied palette": game => game.click("Copy selected palette"),
+    // Sorts before the selected palette, so it gets the same position in the list
+    "a new palette": game => {
+      game.click("Create new palette");
+      game.enterName("A");
     }
+  };
+  for (const button of [addObject, changeObject]) {
+    for (const [name, change] of Object.entries(changes)) {
+      const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter)), palette("BBB", sceneryDesc(full)));
+      game.click(button);
+      assert.ok(game.ui.tool);
+      change(game);
+      assert.equal(game.ui.tool, null, `${button}: ${name}`);
+      assert.ok(!game.labels.some(label => label.startsWith("Click a small")), `${button}: ${name}`);
+    }
+  }
+});
+
+test("the eyedropper stays active while the selected object is edited", () => {
+  for (const [button, expected] of [[addObject, [full, quarter, colourable]], [changeObject, [full, colourable]]]) {
+    const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter)));
+    game.selectObject(1);
+    game.click(button);
+    game.setSpinner(0, 4);
+    game.selectObject(1);
+    assert.ok(game.ui.tool);
+    game.pick(colourable);
+    assert.deepEqual(identifiers(game.stored("AAA")), expected.map(o => o.identifier));
+    assert.equal(game.ui.tool, null);
   }
 });
 
@@ -92,14 +117,12 @@ test("deleting the first palette shows the next one", () => {
   assert.equal(game.objectRows.length, 2);
 });
 
-test("closing the window cancels the eyedropper and dialogs", () => {
+test("closing the window cancels the eyedropper and the delete dialog", () => {
   const game = editorWith(palette("AAA", sceneryDesc(full)));
-  game.click("Rename selected palette");
   game.click("Delete selected object");
   game.click(addObject);
   game.window("Forest Forge").close();
   assert.equal(game.ui.tool, null);
-  assert.equal(game.window("Palette name"), undefined);
   assert.equal(game.window("Confirm delete"), undefined);
 });
 
@@ -144,7 +167,7 @@ test("each colour is saved, and kept by other changes", () => {
   pickerNames.forEach((name, i) => game.widget(name).onChange(i + 5));
   const colours = { primaryColour: 5, secondaryColour: 6, tertiaryColour: 7 };
   assert.deepEqual(game.stored("AAA").objects, [sceneryDesc(threeColours, colours)]);
-  assert.equal(game.objectRows[0][4].split(", ").length, 3);
+  assert.equal(game.objectRows[0][3].split(", ").length, 3);
 
   game.setSpinner(0, 3);
   const expected = sceneryDesc(threeColours, { ...colours, weight: 3 });
@@ -178,5 +201,88 @@ test("the eyedropper copies every colour the object has", () => {
 test("built-in palettes bury some of their trees", () => {
   const game = editorWith();
   game.selectPalette("Coniferous forest");
-  assert.ok(game.objectRows.some(row => Number(row[2]) > 0));
+  assert.ok(game.objectRows.some(row => Number(row[1]) > 0));
+});
+
+const addHint = "Click a small scenery object to add a new item.";
+const replaceHint = "Click a small scenery object to replace this item.";
+const pickHints = game => game.labels.filter(label => [addHint, replaceHint].includes(label));
+
+test("the eyedropper shows that it is active, and clicking it again stops it", () => {
+  const game = editorWith(palette("AAA", sceneryDesc(full)));
+  const isPressed = () => [addObject, changeObject].map(name => !!game.widget(name).isPressed);
+  game.click(addObject);
+  assert.deepEqual(isPressed(), [true, false]);
+  assert.deepEqual(pickHints(game), [addHint]);
+
+  game.click(changeObject);
+  assert.deepEqual(isPressed(), [false, true]);
+  assert.deepEqual(pickHints(game), [replaceHint]);
+
+  game.click(changeObject);
+  assert.deepEqual(isPressed(), [false, false]);
+  assert.deepEqual(pickHints(game), []);
+  assert.equal(game.ui.tool, null);
+
+  game.click(addObject);
+  game.pick(quarter);
+  assert.deepEqual(isPressed(), [false, false]);
+  assert.deepEqual(pickHints(game), []);
+
+  // Such as when another tool is activated, or Escape is pressed
+  game.click(addObject);
+  game.ui.tool.cancel();
+  assert.deepEqual(isPressed(), [false, false]);
+});
+
+test("the eyedropper explains a wrong click, and stays active", () => {
+  const game = editorWith(palette("AAA"));
+  game.click(addObject);
+  game.mouse("onDown", 5, 5);
+  game.mouse("onDown");
+  assert.deepEqual(game.errors, ["That isn't a small scenery object.", "That isn't a small scenery object."]);
+  assert.equal(game.stored("AAA").objects.length, 0);
+  game.pick(quarter);
+  assert.equal(game.stored("AAA").objects.length, 1);
+});
+
+test("the highlighted rows follow what is being edited", () => {
+  const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter), sceneryDesc(colourable)), palette("BBB", sceneryDesc(full)));
+  assert.deepEqual(game.highlightedRows, [0, 0]);
+  game.selectObject(2);
+  assert.deepEqual(game.highlightedRows, [0, 2]);
+  game.setSpinner(0, 5);
+  assert.deepEqual(game.highlightedRows, [0, 2]);
+  assert.equal(game.stored("AAA").objects[2].weight, 5);
+
+  game.click("Duplicate selected object");
+  assert.deepEqual(game.highlightedRows, [0, 3]);
+  game.click("Delete selected object");
+  game.click("Delete");
+  assert.deepEqual(game.highlightedRows, [0, 2], "the last object was deleted");
+  game.selectObject(0);
+  game.click("Delete selected object");
+  game.click("Delete");
+  assert.deepEqual(game.highlightedRows, [0, 0]);
+  assert.deepEqual(identifiers(game.stored("AAA")), [quarter.identifier, colourable.identifier]);
+
+  game.click("Copy selected palette");
+  assert.deepEqual(game.highlightedRows, [1, 0]);
+  game.selectPalette("BBB");
+  assert.deepEqual(game.highlightedRows, [2, 0]);
+  game.selectPalette("Desert");
+  assert.deepEqual(game.highlightedRows, [game.paletteNames.indexOf("Desert"), undefined]);
+});
+
+test("the name dialog starts with the current name, and ignores blank ones", () => {
+  const game = editorWith(palette("AAA"));
+  game.click("Rename selected palette");
+  assert.equal(game.textInput.initialValue, "AAA");
+  game.enterName("  ");
+  assert.deepEqual(game.storage.map(p => p.name), ["AAA"]);
+
+  game.click("Create new palette");
+  assert.equal(game.textInput.initialValue, "");
+  game.enterName(" BBB ");
+  assert.deepEqual(game.storage.map(p => p.name), ["AAA", "BBB"]);
 });

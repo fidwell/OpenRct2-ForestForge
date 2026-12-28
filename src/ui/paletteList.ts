@@ -1,4 +1,4 @@
-import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, store, vertical } from "openrct2-flexui";
+import { button, Colour, colourPicker, groupbox, horizontal, label, listview, spinner, store, vertical, WritableStore } from "openrct2-flexui";
 import identifierHelper from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { hasPrimaryColour, hasSecondaryColour, hasTertiaryColour } from "../helpers/sceneryColours";
@@ -10,7 +10,7 @@ import { describeMissing, loadedScenery } from "../services/loadedScenery";
 import StorageService from "../services/storageService";
 import showConfirm, { closeConfirm } from "./confirm";
 import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
-import showRenamer, { closeRenamer } from "./renamer";
+import showRenamer from "./renamer";
 import { WindowTab } from "./windowTab";
 
 const pickerToolId = "forest-forge-picker";
@@ -38,6 +38,11 @@ export class PaletteList extends WindowTab {
   private readonly selectedPaletteIsBuiltIn = store<boolean>(true);
   private readonly paletteObjects = store<string[][]>([]);
   private readonly paletteObjectsHint = store<string>("");
+  private readonly selectedObjectCell = store<RowColumn | null>(null);
+
+  private readonly isPickingNew = store<boolean>(false);
+  private readonly isPickingReplacement = store<boolean>(false);
+  private pickerSelection = ""; // What was selected when the eyedropper was started
 
   private readonly entryDisabled = store<boolean>(true);
   private selectedObjectIndex = -1;
@@ -50,7 +55,7 @@ export class PaletteList extends WindowTab {
   private readonly colourSlots = [this.primaryColour, this.secondaryColour, this.tertiaryColour];
   private readonly colourRowVisibility = store<"visible" | "none">("none");
 
-  constructor(model: PaletteSelectionModel, beforePicker: () => void = () => {}) {
+  constructor(model: PaletteSelectionModel, beforePicker: () => void = () => { }) {
     super();
     this.model = model;
     this.beforePicker = beforePicker;
@@ -157,10 +162,10 @@ export class PaletteList extends WindowTab {
             height: this.buttonSize,
             tooltip: "Add a new object by selecting from the map",
             disabled: this.noPaletteSelected,
+            isPressed: this.isPickingNew,
             onClick: () => {
               const target = this.selectedPaletteRef();
-              this.beforePicker();
-              this.usePickerTool(picked => {
+              this.togglePicker(this.isPickingNew, picked => {
                 const palette = this.findEditablePalette(target);
                 if (!palette)
                   return;
@@ -171,9 +176,6 @@ export class PaletteList extends WindowTab {
           }),
           listview({
             columns: [{
-              header: "#",
-              width: 0
-            }, {
               header: "Name",
               width: 140,
               canSort: true
@@ -191,13 +193,14 @@ export class PaletteList extends WindowTab {
             items: this.paletteObjects,
             disabled: this.selectedPaletteIsBuiltIn,
             canSelect: true,
+            selectedCell: this.selectedObjectCell,
             isStriped: true,
-            onClick: (indexStr: number, _) => {
-              if (this.selectedPaletteIsBuiltIn.get())
-                return;
-
-              const index = Number(this.paletteObjects.get()[indexStr][0]);
-              this.selectObjectByIndex(index);
+            onClick: (index: number, _) => {
+              // This is the object's own index, even when the list is sorted
+              if (!this.selectedPaletteIsBuiltIn.get()) {
+                this.selectObjectByIndex(index);
+                this.cancelPickerIfSelectionChanged();
+              }
             }
           })
         ]
@@ -216,11 +219,11 @@ export class PaletteList extends WindowTab {
                     height: this.buttonSize,
                     tooltip: "Change this object by selecting from the map",
                     disabled: this.entryDisabled,
+                    isPressed: this.isPickingReplacement,
                     onClick: () => {
                       const target = this.selectedPaletteRef();
                       const index = this.selectedObjectIndex;
-                      this.beforePicker();
-                      this.usePickerTool(picked => {
+                      this.togglePicker(this.isPickingReplacement, picked => {
                         const palette = this.findEditablePalette(target);
                         const object = palette?.objects[index];
                         if (!palette || !object)
@@ -270,7 +273,7 @@ export class PaletteList extends WindowTab {
                           return;
                         this.cancelPicker(); // It may be targeting an index that is about to shift
                         palette.objects.splice(index, 1);
-                        this.savePalette(palette);
+                        this.savePalette(palette, Math.min(index, palette.objects.length - 1));
                       });
                     }
                   })
@@ -341,7 +344,10 @@ export class PaletteList extends WindowTab {
 
     this.model.names.subscribe(() => this.refreshPaletteList());
 
-    this.model.selectedIndex.subscribe((index) => this.showPaletteAtIndex(index));
+    this.model.selectedIndex.subscribe((index) => {
+      this.showPaletteAtIndex(index);
+      this.cancelPickerIfSelectionChanged();
+    });
 
     this.selectedPalette.subscribe((b) => this.refreshObjectList(b));
 
@@ -352,7 +358,6 @@ export class PaletteList extends WindowTab {
   public cancelPendingActions(): void {
     this.cancelPicker();
     closeConfirm();
-    closeRenamer();
   }
 
   protected override onOpen(): void {
@@ -362,19 +367,19 @@ export class PaletteList extends WindowTab {
 
   private refreshObjectList(palette: Palette): void {
     const loaded = loadedScenery();
-    this.paletteObjects.set(palette.objects.map((o: SceneryDesc, i: number) => {
+    this.paletteObjects.set(palette.objects.map((o: SceneryDesc) => {
       const sceneryObject = loaded.get(o.identifier);
       const colours = this.colourSlots
         .filter(slot => sceneryObject && slot.isUsedBy(sceneryObject))
         .map(slot => Colour[o[slot.key]]);
       return [
-        i.toString(),
         sceneryObject?.name ?? `{RED}${identifierHelper(o.identifier)} (missing)`,
         o.verticalOffset.toString(),
         o.weight.toString(),
         colours.join(", ")
       ];
     }));
+    this.showSelectedRow();
     this.updatePaletteHint(palette);
   }
 
@@ -420,6 +425,7 @@ export class PaletteList extends WindowTab {
 
   private clearObjectDetails() {
     this.selectedObjectIndex = -1;
+    this.showSelectedRow();
     this.entryDisabled.set(true);
     this.selectedObjectIdentifier.set("");
     this.selectedObjectWeight.set(0);
@@ -427,7 +433,20 @@ export class PaletteList extends WindowTab {
     this.showColours(undefined);
   }
 
+  // The game keeps highlighting the same row when the list changes, so set it again each time
+  private showSelectedRow(): void {
+    this.selectedObjectCell.set(this.selectedObjectIndex >= 0 ? { row: this.selectedObjectIndex, column: 0 } : null);
+  }
+
   private updatePaletteHint(palette: Palette = this.selectedPalette.get()): void {
+    if (this.isPickingNew.get()) {
+      this.paletteObjectsHint.set("Click a small scenery object to add a new item.");
+      return;
+    }
+    if (this.isPickingReplacement.get()) {
+      this.paletteObjectsHint.set("Click a small scenery object to replace this item.");
+      return;
+    }
     const isEditable = !this.noPaletteSelected.get() && !this.selectedPaletteIsBuiltIn.get();
     this.paletteObjectsHint.set(isEditable && palette.objects.length === 0
       ? "No objects yet. Use eyedropper to add scenery."
@@ -472,6 +491,7 @@ export class PaletteList extends WindowTab {
     } else {
       this.updatePaletteHint(current);
     }
+    this.cancelPickerIfSelectionChanged();
   }
 
   private selectObjectByIndex(index: number, palette: Palette = this.selectedPalette.get()): void {
@@ -481,6 +501,7 @@ export class PaletteList extends WindowTab {
 
     this.entryDisabled.set(false);
     this.selectedObjectIndex = index;
+    this.showSelectedRow();
     this.selectedObjectIdentifier.set(object.identifier);
     this.selectedObjectWeight.set(object.weight);
     this.selectedObjectVoffset.set(object.verticalOffset);
@@ -512,24 +533,43 @@ export class PaletteList extends WindowTab {
       ui.tool.cancel();
   }
 
-  private usePickerTool(callback: (picked: SceneryDesc) => void) {
-    ui.activateTool(<ToolDesc>{
+  private describeSelection(): string {
+    const { name, type } = this.selectedPalette.get();
+    return JSON.stringify([name, type, this.selectedObjectIndex]);
+  }
+
+  private cancelPickerIfSelectionChanged(): void {
+    if (this.pickerSelection !== this.describeSelection())
+      this.cancelPicker();
+  }
+
+  /**
+   * Starts or stops the eyedropper.
+   * @param isPicking Whether the eyedropper was started from this button.
+   */
+  private togglePicker(isPicking: WritableStore<boolean>, callback: (picked: SceneryDesc) => void) {
+    if (isPicking.get()) {
+      this.cancelPicker();
+      return;
+    }
+
+    this.beforePicker();
+    this.cancelPicker();
+    ui.activateTool({
       id: pickerToolId,
       cursor: "cross_hair",
+      filter: ["scenery"], // Only small scenery
+      onFinish: () => {
+        isPicking.set(false);
+        this.updatePaletteHint();
+      },
       onDown: (e) => {
-        if (!e.mapCoords || e.tileElementIndex === undefined)
+        const scenery = findSmallScenery(e);
+        const asObject = scenery ? objectManager.getObject("small_scenery", scenery.object) : undefined;
+        if (!scenery || !asObject) {
+          ui.showError("ForestForge", "That isn't a small scenery object.");
           return;
-
-        const tileHere = MapUtilities.toTileCoords(e.mapCoords);
-        const tile = map.getTile(tileHere.x, tileHere.y);
-        const element = tile.elements[e.tileElementIndex];
-        if (!element || element.type !== "small_scenery")
-          return;
-
-        const scenery = element as SmallSceneryElement;
-        const asObject = objectManager.getObject("small_scenery", scenery.object);
-        if (!asObject)
-          return;
+        }
 
         callback(new SceneryDesc(asObject.identifier, 1, {
           primaryColour: hasPrimaryColour(asObject) ? scenery.primaryColour : undefined,
@@ -537,7 +577,18 @@ export class PaletteList extends WindowTab {
           tertiaryColour: hasTertiaryColour(asObject) ? scenery.tertiaryColour : undefined
         }));
         this.cancelPicker();
-      },
+      }
     });
+    isPicking.set(true);
+    this.pickerSelection = this.describeSelection();
+    this.updatePaletteHint();
   }
+}
+
+function findSmallScenery(args: ToolEventArgs): SmallSceneryElement | undefined {
+  if (!args.mapCoords || args.tileElementIndex === undefined)
+    return undefined;
+  const { x, y } = MapUtilities.toTileCoords(args.mapCoords);
+  const element = map.getTile(x, y).elements[args.tileElementIndex];
+  return element?.type === "small_scenery" ? element : undefined;
 }

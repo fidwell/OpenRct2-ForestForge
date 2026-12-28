@@ -26,7 +26,7 @@ test("the main tab counts missing objects, following the selected palette", () =
 
 test("the palette tab marks missing objects", () => {
   const game = new Game({ palettes: [incomplete] }).openPaletteEditor();
-  assert.deepEqual([...game.objectRows].map(row => row[1]), ["full", "{RED}gone (missing)", "{RED}gone (missing)", "quarter"]);
+  assert.deepEqual([...game.objectRows].map(row => row[0]), ["full", "{RED}gone (missing)", "{RED}gone (missing)", "quarter"]);
   assert.ok(game.labels.includes(message), game.labels.join(" | "));
 });
 
@@ -39,7 +39,7 @@ test("the counts update when objects are loaded and the window is opened again",
   assert.ok(!game.labels.includes(message), game.labels.join(" | "));
   game.window("Forest Forge").close();
   game.openPaletteEditor();
-  assert.equal(game.objectRows[1][1], "found");
+  assert.equal(game.objectRows[1][0], "found");
 });
 
 test("the rest of the palette is still used", () => {

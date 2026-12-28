@@ -90,13 +90,8 @@ export class PaletteSelectionModel {
   }
 
   private syncSelectedCell(index: number): void {
-    const next = index >= 0 ? { row: index, column: 0 } : null;
-    const current = this.selectedCell.get();
-    if ((current?.row ?? -1) === (next?.row ?? -1) && (current?.column ?? 0) === (next?.column ?? 0))
-      return;
-
     this.suppressCellSync = true;
-    this.selectedCell.set(next);
+    this.selectedCell.set(index >= 0 ? { row: index, column: 0 } : null);
     this.suppressCellSync = false;
   }
 }
