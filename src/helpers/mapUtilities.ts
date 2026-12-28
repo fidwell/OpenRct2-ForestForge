@@ -39,6 +39,34 @@ export abstract class MapUtilities {
     return tiles;
   }
 
+  /** Returns the tiles under a round brush. */
+  public static brushTiles(center: CoordsXY, size: number): CoordsXY[] {
+    const radius = Math.max(0, Math.floor(size) - 1);
+    const tiles: CoordsXY[] = [];
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if ((dx * dx) + (dy * dy) <= radius * radius) {
+          const tile = { x: center.x + dx, y: center.y + dy };
+          if (MapUtilities.isOnMap(tile)) {
+            tiles.push(tile);
+          }
+        }
+      }
+    }
+    return tiles;
+  }
+
+  /** Returns the tiles under a round brush that moves over the path, once each. */
+  public static brushTilesAlong(path: CoordsXY[], size: number): CoordsXY[] {
+    const tiles = new Map<string, CoordsXY>();
+    for (const center of path) {
+      for (const tile of MapUtilities.brushTiles(center, size)) {
+        tiles.set(MapUtilities.tileKey(tile), tile);
+      }
+    }
+    return [...tiles.values()];
+  }
+
   public static neighborTiles(tile: CoordsXY): CoordsXY[] {
     const neighbors: CoordsXY[] = [];
     for (let dy = -1; dy <= 1; dy++) {

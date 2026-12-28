@@ -8,10 +8,11 @@ for (const cheats of combinations) {
   const name = `clearance ${cheats.disableClearanceChecks ? "on" : "off"}, support ${cheats.disableSupportLimits ? "on" : "off"}`;
 
   for (const isPaused of [false, true]) {
-    test(`uses the cheats and restores them: ${name}${isPaused ? ", paused" : ""}`, () => {
+    test(`uses the cheats and restores them: ${name}${isPaused ? ", building while paused" : ""}`, () => {
       const game = new Game();
       Object.assign(game.cheats, cheats);
-      game.apply().tick({ isPaused });
+      game.isPaused = game.canBuildWhilePaused = isPaused;
+      game.apply().tick();
       assert.ok(game.placed.length > 100);
       assert.equal(game.refusedPlacements, 0);
       assert.deepEqual(game.cheats, cheats);

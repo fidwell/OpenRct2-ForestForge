@@ -36,12 +36,16 @@ export class Game {
   // Outcomes
   placed = [];
   refusedPlacements = 0;
+  removed = [];
+  failedRemovals = 0;
   refusedActions = [];
   errors = [];
   sent = []; // Actions a client has sent to the server
 
   // Game state
   cheats = { disableClearanceChecks: false, disableSupportLimits: false };
+  isPaused = false;
+  canBuildWhilePaused = false; // The "Build while paused" cheat
   seed = 12345;
 
   #tiles = new Map();
@@ -66,7 +70,7 @@ export class Game {
     const globals = {
       console: { log() { } },
       registerPlugin: plugin => { this.plugin = plugin; },
-      cheats: Object.defineProperties({}, Object.fromEntries(Object.keys(this.cheats).map(name => [name, {
+      cheats: Object.defineProperties({ get buildInPauseMode() { return game.canBuildWhilePaused; } }, Object.fromEntries(Object.keys(this.cheats).map(name => [name, {
         get: () => this.cheats[name],
         set: value => {
           this.#requireMutable();
@@ -88,6 +92,7 @@ export class Game {
         getGroup: id => ({ id, permissions: permissions[id] ?? [] })
       },
       context: {
+        get paused() { return game.isPaused; },
         sharedStorage: {
           get: (_, fallback) => structuredClone(this.storage) ?? fallback,
           set: (_, value) => { this.storage = structuredClone(value); }
@@ -99,9 +104,10 @@ export class Game {
           return min + Math.floor(this.seed / 2147483648 * (max - min));
         },
         registerAction: (name, query, execute) => { this.#actions[name] = { query, execute }; },
-        queryAction: (name, _, callback) => {
-          assert.equal(name, "smallsceneryplace");
-          this.#runScript(false, () => callback({ error: this.#canPlace() ? 0 : 9 }));
+        queryAction: (name, args, callback) => {
+          assert.ok(["smallsceneryplace", "smallsceneryremove"].includes(name), name);
+          const isAllowed = this.#canBuild() && (name === "smallsceneryplace" ? this.#canPlace() : this.#findScenery(args) !== -1);
+          this.#runScript(false, () => callback({ error: isAllowed ? 0 : 9 }));
         },
         executeAction: (name, args) => this.#executeAction({ name, args: structuredClone(args), player: playerId })
       }
@@ -130,6 +136,12 @@ export class Game {
       }
     }
     return this;
+  }
+
+  /** The scenery on a tile, or on the whole map. */
+  scenery(x, y) {
+    const tiles = x === undefined ? [...this.#tiles.values()] : [this.#elements(x, y)];
+    return tiles.flat().filter(e => e.type === "small_scenery");
   }
 
   addElement(x, y, element) {
@@ -182,8 +194,18 @@ export class Game {
       this.#run(action);
   }
 
+  // While paused, the game still runs custom actions and cheat changes, but refuses to build
+  #canBuild() {
+    return !this.isPaused || this.canBuildWhilePaused;
+  }
+
   #canPlace() {
     return this.cheats.disableClearanceChecks && this.cheats.disableSupportLimits;
+  }
+
+  #findScenery({ x, y, z, object, quadrant }) {
+    return this.#elements(x / 32, y / 32).findIndex(e => e.type === "small_scenery"
+      && e.baseZ === z && e.object === object && e.quadrant === quadrant);
   }
 
   /** @returns Whether the action succeeded. */
@@ -193,13 +215,31 @@ export class Game {
       return true;
     }
     if (name === "smallsceneryplace") {
-      if (!this.#canPlace()) {
+      if (!this.#canBuild() || !this.#canPlace()) {
         this.refusedPlacements++;
         return false;
       }
       this.#tileGeneration++;
       this.placed.push(args);
-      this.addElement(args.x / 32, args.y / 32, { type: "small_scenery", object: args.object, primaryColour: args.primaryColour });
+      const [x, y] = [args.x / 32, args.y / 32];
+      this.addElement(x, y, {
+        type: "small_scenery",
+        object: args.object,
+        quadrant: args.quadrant,
+        primaryColour: args.primaryColour,
+        baseZ: args.z === 0 ? this.surface(x, y).baseZ : args.z
+      });
+      return true;
+    }
+    if (name === "smallsceneryremove") {
+      const index = this.#findScenery(args);
+      if (!this.#canBuild() || index === -1) {
+        this.failedRemovals++;
+        return false;
+      }
+      this.#tileGeneration++;
+      this.#elements(args.x / 32, args.y / 32).splice(index, 1);
+      this.removed.push(args);
       return true;
     }
 
@@ -220,13 +260,12 @@ export class Game {
   }
 
   /**
-   * Runs the queued actions.
-   * @param isPaused While paused, the game runs the queue outside of its normal update.
+   * Runs the queued actions. While paused, the game does this outside of its normal update.
    * @returns The actions a server would relay to its clients.
    */
-  tick({ isPaused = false } = {}) {
+  tick() {
     const relayed = [];
-    this.#isUpdating = !isPaused;
+    this.#isUpdating = !this.isPaused;
     try {
       while (this.#queue.length > 0) {
         const action = this.#queue.shift();
@@ -343,6 +382,31 @@ export class Game {
     return this;
   }
 
+  /**
+   * Activates the Sculpt tool, unless it already is.
+   * @param mode "Add" or "Remove".
+   */
+  startSculpting({ mode = "Add", brushSize = 1, density = 10 } = {}) {
+    this.openPlugin();
+    this.click("Sculpt");
+    this.setSpinner(0, brushSize);
+    this.setSpinner(1, density);
+    this.click(mode);
+    if (!this.ui.tool)
+      this.click("Activate tool");
+    return this;
+  }
+
+  /** Drags the mouse along the points. */
+  drag(points, { afterMove = () => this.tick() } = {}) {
+    points.forEach(([x, y], i) => {
+      this.mouse(i === 0 ? "onDown" : "onMove", x, y);
+      afterMove();
+    });
+    this.mouse("onUp", ...points[points.length - 1]);
+    return this;
+  }
+
   setSpinner(index, value) {
     const spinner = this.window("Forest Forge").widgets.filter(w => w.type === "spinner")[index];
     while (Number(spinner.text) !== value) {
@@ -425,6 +489,7 @@ export class NetworkGame {
     for (const client of this.clients) {
       assert.equal(client.seed, this.server.seed, "random state differs");
       assert.deepEqual(client.placed, this.server.placed);
+      assert.deepEqual(client.removed, this.server.removed);
       assert.deepEqual(client.cheats, this.server.cheats);
     }
   }

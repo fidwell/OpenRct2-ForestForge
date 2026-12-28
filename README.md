@@ -19,11 +19,15 @@ For multiplayer, install the plugin on the server. Players who join get it autom
 ## Usage
 
 1. Open **Forest Forge** from the map menu.
-2. Choose a palette, brush size, and density.
-3. Click **Activate tool** and paint the area you want to fill. Use **Remove** mode to unselect tiles.
-4. Click **Apply**.
+2. Choose a palette, a tool, a brush size, and a density.
+3. Click **Activate tool**, then drag over the map.
 
-Tiles that are under water or already have something on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
+There are two tools:
+
+- **Fill**: select an area, then click **Apply** to fill it all at once. Use **Remove** mode to unselect tiles.
+- **Sculpt**: grow a forest while you drag. It blends in with nearby scenery and never replaces any. Use **Remove** mode to clear the palette's objects.
+
+Tiles that are under water or already have something else on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
 
 ### Custom palettes
 

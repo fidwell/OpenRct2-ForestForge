@@ -38,14 +38,14 @@ test("a player without scenery permission can't fill", () => {
 test("the server refuses bad requests", () => {
   const valid = { tiles: [1, 1], density: 10, objects: [] };
   const requests = [
-    [1, valid, "No permission to place scenery."],
-    [0, undefined, "Invalid fill request."],
-    [0, {}, "Invalid fill request."],
-    [0, { ...valid, tiles: [1] }, "Invalid fill request."],
-    [0, { ...valid, tiles: [1, 999] }, "Invalid fill request."],
-    [0, { ...valid, tiles: [1, 1.5] }, "Invalid fill request."],
-    [0, { ...valid, density: "10" }, "Invalid fill request."],
-    [0, { ...valid, objects: [null] }, "Invalid fill request."]
+    [1, valid, "No permission to change scenery."],
+    [0, undefined, "Invalid request."],
+    [0, {}, "Invalid request."],
+    [0, { ...valid, tiles: [1] }, "Invalid request."],
+    [0, { ...valid, tiles: [1, 999] }, "Invalid request."],
+    [0, { ...valid, tiles: [1, 1.5] }, "Invalid request."],
+    [0, { ...valid, density: "10" }, "Invalid request."],
+    [0, { ...valid, objects: [null] }, "Invalid request."]
   ];
   for (const [player, args, message] of requests) {
     const server = new Game({ mode: "server", headless: true });

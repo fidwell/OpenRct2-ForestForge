@@ -70,3 +70,18 @@ test("a failed Apply keeps the selection, so it can be retried", () => {
   game.tick();
   assert.ok(game.placed.length > 0);
 });
+
+test("Apply while paused keeps the selection, so it can be retried", () => {
+  const game = new Game();
+  game.isPaused = true;
+  game.apply().tick();
+  assert.deepEqual(game.errors, ["Unpause the game first."]);
+  assert.equal(game.placed.length, 0);
+  assert.ok(game.ui.tool);
+  assert.equal(game.selection.size, 100);
+
+  game.isPaused = false;
+  game.click("Apply");
+  game.tick();
+  assert.ok(game.placed.length > 0);
+});

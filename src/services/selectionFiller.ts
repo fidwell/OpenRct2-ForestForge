@@ -1,25 +1,12 @@
-import simplify from "../helpers/identifierHelper";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp, randomFloat } from "../helpers/mathUtilities";
 import { groundHeight } from "../helpers/slopeUtilities";
-import Palette from "../palettes/Palette";
-import SceneryDesc from "../palettes/sceneryDesc";
 import * as logger from "../services/logger";
 import { FillSettings } from "./fillSettings";
+import { heightMultiplier, pickWeighted, PlacementErrors, PlacementOption, placeObject, rankQuadrants, resolveOptions, usableOptions } from "./placement";
 
-const fullTileFlag = 1 << 0;
 const recentHistoryLength = 8;
-const maxLoggedPlacementErrors = 5;
 const fringeWidth = 3;
-const minPlacementHeight = 1; // The game treats z = 0 as "place on the surface"
-
-interface PlacementOption {
-  readonly key: string;
-  readonly desc: SceneryDesc;
-  readonly object: SmallSceneryObject;
-  readonly effectiveHeight: number;
-  readonly weight: number;
-}
 
 /**
  * Fills the selection with scenery. Only call this while executing a game action.
@@ -50,7 +37,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
   const maxHeight = fullTile.length > 0 ? Math.max(...fullTile.map(o => o.effectiveHeight)) : 0;
   const heightSpread = Math.max(1, maxHeight - minHeight);
   const heightSigma = Math.max(1.5, heightSpread * 0.4);
-  let placementErrors = 0;
+  const errors = new PlacementErrors();
 
   const varietyMultiplier = (nearbyKeys: string[], option: PlacementOption): number => {
     let multiplier = 1;
@@ -75,13 +62,6 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
     recentKeys.push(option.key);
     if (recentKeys.length > recentHistoryLength)
       recentKeys.shift();
-  };
-
-  const onPlacementError = (location: CoordsXY, option: PlacementOption): void => {
-    placementErrors++;
-    if (placementErrors <= maxLoggedPlacementErrors) {
-      logger.error(`Couldn't place object ${simplify(option.object.identifier)} at ${location.x},${location.y} with vertical offset ${option.desc.verticalOffset}.`);
-    }
   };
 
   for (const location of selection) {
@@ -124,7 +104,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
       const option = pick(fullTile, o =>
         heightMultiplier(o.effectiveHeight, targetHeight, heightSigma) * varietyMultiplier(nearbyKeys, o)
       );
-      placeObject(location, groundHeight(baseHeight, slope, undefined), option, 0, () => onPlacementError(location, option));
+      placeObject(location, groundHeight(baseHeight, slope, undefined), option, 0, () => errors.add(location, option));
       record(location, option);
       fullTileTiles.add(tileKey);
     }
@@ -137,71 +117,14 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
           continue;
         quadrantsUsedHere.add(quadrant);
         const option = pick(quarterTile, o => varietyMultiplier(nearbyKeys, o));
-        placeObject(location, groundHeight(baseHeight, slope, quadrant), option, quadrant, () => onPlacementError(location, option));
+        placeObject(location, groundHeight(baseHeight, slope, quadrant), option, quadrant, () => errors.add(location, option));
         record(location, option);
       }
       usedQuadrants.set(tileKey, quadrantsUsedHere);
     }
   }
 
-  if (placementErrors > maxLoggedPlacementErrors) {
-    logger.warning(`${placementErrors - maxLoggedPlacementErrors} more placements failed.`);
-  }
-}
-
-export function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[]): { fullTile: PlacementOption[]; quarterTile: PlacementOption[] } {
-  const fullTile: PlacementOption[] = [];
-  const quarterTile: PlacementOption[] = [];
-
-  for (const desc of palette.objects) {
-    const object = getSceneryObject(desc, allScenery);
-    if (object === undefined)
-      continue;
-
-    const option: PlacementOption = {
-      key: `${object.identifier}|${desc.primaryColour}|${desc.verticalOffset}`,
-      desc,
-      object,
-      effectiveHeight: (object.height >> 3) - desc.verticalOffset,
-      weight: Math.max(0, desc.weight)
-    };
-    (isFullTile(object) ? fullTile : quarterTile).push(option);
-  }
-  return { fullTile, quarterTile };
-}
-
-function usableOptions(options: PlacementOption[]): PlacementOption[] {
-  return options.filter(option => option.weight > 0);
-}
-
-function getSceneryObject(scenery: SceneryDesc, allScenery: SmallSceneryObject[]): SmallSceneryObject | undefined {
-  const sceneryObjectMatches = allScenery.filter(s => s.identifier === scenery.identifier);
-  if (sceneryObjectMatches.length === 0) {
-    logger.error(`Scenery identifier ${scenery.identifier} could not be found.`);
-    return undefined;
-  }
-  if (sceneryObjectMatches.length > 1) {
-    logger.warning(`Scenery identifier ${scenery.identifier} matched multiple objects; using the first match.`);
-  }
-  return sceneryObjectMatches[0];
-}
-
-function isFullTile(obj: SmallSceneryObject): boolean {
-  return (obj.flags & fullTileFlag) !== 0;
-}
-
-function pickWeighted(options: PlacementOption[], weights: number[]): PlacementOption {
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  if (total <= 0)
-    return options[0];
-
-  let value = randomFloat() * total;
-  for (let i = 0; i < options.length; i++) {
-    value -= weights[i];
-    if (value < 0)
-      return options[i];
-  }
-  return options[options.length - 1];
+  errors.logRemaining();
 }
 
 // Breadth-first erosion from the selection's outer boundary inward.
@@ -234,57 +157,5 @@ function computeBoundaryDepths(selection: CoordsXY[], selectionKeys: Set<string>
 
 function chooseQuadrants(neighborCounts: number[], density: number, edgeFactor: number): number[] {
   const count = Math.round(clamp(1 + density * 2.2 + edgeFactor * 1.1 + (randomFloat() - 0.5) * 1.2, 1, 4));
-  // Inside, favor quadrants bordering selected tiles for continuity. Near the outer
-  // boundary, favor outward quadrants so small scenery forms a visible fringe.
-  return [0, 1, 2, 3]
-    .map(quadrant => ({
-      quadrant,
-      score: (0.6 + neighborCounts[quadrant] * 0.25 + edgeFactor * (3 - neighborCounts[quadrant]) * 0.5) * (0.6 + randomFloat())
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, count)
-    .map(entry => entry.quadrant);
-}
-
-function heightMultiplier(height: number, targetHeight: number, sigma: number): number {
-  const diff = height - targetHeight;
-  return 0.2 + 0.8 * Math.exp(-(diff * diff) / (2 * sigma * sigma));
-}
-
-function placeObject(
-  location: CoordsXY,
-  ground: number,
-  option: PlacementOption,
-  quadrant: number,
-  onError: () => void) {
-  const mapCoords = MapUtilities.toMapCoords(location);
-  // On very low land, bury the object only as deep as the map allows
-  const height = Math.max(minPlacementHeight, ground - option.desc.verticalOffset);
-  // The game draws supports under objects with an explicit height, which can show on slopes. Placing
-  // on the surface (z = 0) avoids that, like when placing scenery by hand.
-  const z = option.desc.verticalOffset === 0 ? 0 : height << 3;
-  const args = <SmallSceneryPlaceArgs>{
-    x: mapCoords.x,
-    y: mapCoords.y,
-    z,
-    direction: context.getRandom(0, 4),
-    object: option.object.index,
-    quadrant: quadrant,
-    primaryColour: option.desc.primaryColour,
-    secondaryColour: 0,
-    tertiaryColour: 0
-  };
-
-  // The server sends its placements to the clients. If they also placed objects themselves,
-  // everything would be placed once per player.
-  if (network.mode === "client")
-    return;
-
-  context.queryAction("smallsceneryplace", args, (result: GameActionResult) => {
-    if (result.error === undefined || result.error === 0) {
-      context.executeAction("smallsceneryplace", args);
-    } else {
-      onError();
-    }
-  });
+  return rankQuadrants(neighborCounts, edgeFactor).slice(0, count);
 }
