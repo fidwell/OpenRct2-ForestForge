@@ -11,7 +11,10 @@ export abstract class WindowTab {
       image: this.image,
       width: this.width,
       height: this.height,
-      content: this.content
+      content: this.content,
+      onOpen: () => this.onOpen()
     });
   }
+
+  protected onOpen(): void { }
 }

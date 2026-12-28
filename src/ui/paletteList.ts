@@ -5,6 +5,7 @@ import Palette from "../palettes/Palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
+import { describeMissing, loadedScenery } from "../services/loadedScenery";
 import StorageService from "../services/storageService";
 import showConfirm, { closeConfirm } from "./confirm";
 import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
@@ -319,21 +320,7 @@ export class PaletteList extends WindowTab {
 
     this.model.selectedIndex.subscribe((index) => this.showPaletteAtIndex(index));
 
-    this.selectedPalette.subscribe((b) => {
-      const objectArray = b.objects.map((o: SceneryDesc, i: number) => {
-        const sceneryObject = this.getSmallSceneryObject(o.identifier);
-        const colourable = sceneryObject ? this.hasPrimaryColour(sceneryObject) : false;
-        return [
-          i.toString(),
-          sceneryObject?.name ?? identifierHelper(o.identifier),
-          o.verticalOffset?.toString() ?? "",
-          o.weight.toString(),
-          colourable && o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
-        ];
-      });
-      this.paletteObjects.set(objectArray);
-      this.updatePaletteHint(b);
-    });
+    this.selectedPalette.subscribe((b) => this.refreshObjectList(b));
 
     this.refreshPaletteList();
     this.showPaletteAtIndex(this.model.selectedIndex.get());
@@ -343,6 +330,27 @@ export class PaletteList extends WindowTab {
     this.cancelPicker();
     closeConfirm();
     closeRenamer();
+  }
+
+  protected override onOpen(): void {
+    // Objects may have been loaded or unloaded since the list was last shown
+    this.refreshObjectList(this.selectedPalette.get());
+  }
+
+  private refreshObjectList(palette: Palette): void {
+    const loaded = loadedScenery();
+    this.paletteObjects.set(palette.objects.map((o: SceneryDesc, i: number) => {
+      const sceneryObject = loaded.get(o.identifier);
+      const colourable = sceneryObject ? this.hasPrimaryColour(sceneryObject) : false;
+      return [
+        i.toString(),
+        sceneryObject?.name ?? `{RED}${identifierHelper(o.identifier)} (missing)`,
+        o.verticalOffset?.toString() ?? "",
+        o.weight.toString(),
+        colourable && o.primaryColour !== undefined ? Colour[o.primaryColour] : ""
+      ];
+    }));
+    this.updatePaletteHint(palette);
   }
 
   private showPaletteAtIndex(index: number): void {
@@ -395,15 +403,10 @@ export class PaletteList extends WindowTab {
   }
 
   private updatePaletteHint(palette: Palette = this.selectedPalette.get()): void {
-    if (this.noPaletteSelected.get() || this.selectedPaletteIsBuiltIn.get()) {
-      this.paletteObjectsHint.set("");
-      return;
-    }
-    if (palette.objects.length === 0) {
-      this.paletteObjectsHint.set("No objects yet. Use eyedropper to add scenery.");
-      return;
-    }
-    this.paletteObjectsHint.set("");
+    const isEditable = !this.noPaletteSelected.get() && !this.selectedPaletteIsBuiltIn.get();
+    this.paletteObjectsHint.set(isEditable && palette.objects.length === 0
+      ? "No objects yet. Use eyedropper to add scenery."
+      : describeMissing(palette));
   }
 
   private refreshPaletteList() {

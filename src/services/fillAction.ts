@@ -48,9 +48,11 @@ export function requestFill(selection: CoordsXY[], settings: FillSettings): bool
   const { fullTile, quarterTile } = resolveOptions(settings.palette, objectManager.getAllObjects("small_scenery"));
   const options = [...fullTile, ...quarterTile];
   if (!options.some(o => o.weight > 0)) {
-    ui.showError(errorTitle, options.length === 0
-      ? "No foliage could be placed."
-      : "Invalid weights for foliage selection.");
+    ui.showError(errorTitle, settings.palette.objects.length === 0
+      ? "This palette has no objects."
+      : options.length === 0
+        ? "None of this palette's objects are in this park."
+        : "Invalid weights for foliage selection.");
     return false;
   }
 

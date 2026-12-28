@@ -262,16 +262,19 @@ export class Game {
         };
       },
       openWindow: desc => {
-        const widgets = [...(desc.widgets ?? []), ...(desc.tabs ?? []).flatMap(t => t.widgets ?? [])];
+        const allWidgets = [...(desc.widgets ?? []), ...(desc.tabs ?? []).flatMap(t => t.widgets ?? [])];
         const window = {
           desc,
-          widgets,
+          /** The widgets the player can see, so not those on other tabs. */
+          get widgets() {
+            return [...(desc.widgets ?? []), ...(desc.tabs?.[window.tabIndex].widgets ?? [])];
+          },
           tabIndex: 0,
           x: 0,
           y: 0,
           width: desc.width,
           height: desc.height,
-          findWidget: name => widgets.find(w => w.name === name),
+          findWidget: name => allWidgets.find(w => w.name === name),
           bringToFront() { },
           close: () => {
             this.#windows = this.#windows.filter(w => w !== window);
@@ -289,6 +292,10 @@ export class Game {
 
   window(title) {
     return this.#windows.find(w => w.desc.title === title);
+  }
+
+  get labels() {
+    return this.#windows.flatMap(w => w.widgets).filter(w => w.type === "label" && w.text).map(w => w.text);
   }
 
   /** Finds a widget in the open windows by its text or tooltip. */
@@ -349,8 +356,12 @@ export class Game {
 
   openPaletteEditor() {
     this.openPlugin();
+    return this.showTab(1);
+  }
+
+  showTab(index) {
     const window = this.window("Forest Forge");
-    window.tabIndex = 1;
+    window.tabIndex = index;
     window.desc.onTabChange?.();
     return this;
   }

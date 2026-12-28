@@ -2,6 +2,7 @@ import { button, dropdown, horizontal, label, spinner, store } from "openrct2-fl
 import { clamp } from "../helpers/mathUtilities";
 import { BrushMode, SelectionTool } from "../selectionTool";
 import { FillSettings } from "../services/fillSettings";
+import { describeMissing } from "../services/loadedScenery";
 import { PaletteSelectionModel } from "./paletteSelection";
 import { WindowTab } from "./windowTab";
 
@@ -14,6 +15,7 @@ export class ToolActivator extends WindowTab {
   private readonly brushMode = store<BrushMode>("add");
   private readonly addModePressed = store<boolean>(true);
   private readonly removeModePressed = store<boolean>(false);
+  private readonly missingObjects = store<string>("");
   private readonly model: PaletteSelectionModel;
 
   constructor(model: PaletteSelectionModel) {
@@ -21,7 +23,7 @@ export class ToolActivator extends WindowTab {
     this.model = model;
     this.image = "scenery_trees";
     this.width = 220;
-    this.height = 190;
+    this.height = 208;
     this.content = [
       dropdown({
         items: this.model.names,
@@ -29,6 +31,10 @@ export class ToolActivator extends WindowTab {
         onChange: (index: number) => {
           this.model.selectIndex(index);
         }
+      }),
+      label({
+        text: this.missingObjects,
+        tooltip: "These objects are skipped. The palette tab shows which ones."
       }),
       horizontal({
         content: [
@@ -104,11 +110,22 @@ export class ToolActivator extends WindowTab {
             ui.showError("ForestForge", "Activate the tool and select some tiles first.");
             return;
           }
+          this.refreshMissingObjects();
           // If this succeeds, the tool cancels itself, which resets the button
           this.activeTool.apply(new FillSettings(palette, this.density.get()));
         }
       })
     ];
+
+    this.model.selectedIndex.subscribe(() => this.refreshMissingObjects());
+  }
+
+  protected override onOpen(): void {
+    this.refreshMissingObjects();
+  }
+
+  private refreshMissingObjects(): void {
+    this.missingObjects.set(describeMissing(this.model.getSelectedPalette()));
   }
 
   private setBrushMode(mode: BrushMode): void {

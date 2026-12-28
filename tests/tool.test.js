@@ -60,7 +60,7 @@ test("a failed Apply keeps the selection, so it can be retried", () => {
   const objects = game.availableObjects;
   game.availableObjects = [];
   game.apply();
-  assert.deepEqual(game.errors, ["No foliage could be placed."]);
+  assert.deepEqual(game.errors, ["None of this palette's objects are in this park."]);
   assert.ok(game.ui.tool);
   assert.equal(game.selection.size, 100);
 
