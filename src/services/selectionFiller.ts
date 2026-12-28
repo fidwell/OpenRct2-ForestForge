@@ -20,6 +20,13 @@ interface PlacementOption {
   readonly weight: number;
 }
 
+/**
+ * Fills the selection with scenery. Only call this while executing a game action.
+ *
+ * In a network game this runs on every machine, and each must make the same number of
+ * `context.getRandom` calls or the game desyncs. Nothing that differs between machines (UI state,
+ * ghost elements, action results) may affect whether a random number is drawn.
+ */
 export default function fillSelectionWithScenery(selection: CoordsXY[], settings: FillSettings): void {
   if (selection.length === 0)
     return;
@@ -29,12 +36,8 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
   const fullTile = usableOptions(resolvedFullTile);
   const quarterTile = usableOptions(resolvedQuarterTile);
 
-  if (fullTile.length === 0 && quarterTile.length === 0) {
-    ui.showError("ForestForge", resolvedFullTile.length + resolvedQuarterTile.length === 0
-      ? "No foliage could be placed."
-      : "Invalid weights for foliage selection.");
+  if (fullTile.length === 0 && quarterTile.length === 0)
     return;
-  }
 
   if (!cheats.disableClearanceChecks) {
     logger.warning("Clearance checks are on. Some objects might not be able to be placed.");
@@ -96,6 +99,10 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
       logger.error("Found either no surfaces or more than one.");
       continue;
     }
+    // Don't write on a tile that already has stuff
+    if (tileHere.elements.some(e => e.type !== "surface" && !e.isGhost))
+      continue;
+
     const baseHeight = surfaces[0].baseHeight;
     const density = MapUtilities.numberOfSelectedNeighbors(location, selectionKeys) / 8;
     const depth = boundaryDepths.get(MapUtilities.tileKey(location)) ?? fringeWidth;
@@ -137,7 +144,7 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
   }
 }
 
-function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[]): { fullTile: PlacementOption[]; quarterTile: PlacementOption[] } {
+export function resolveOptions(palette: Palette, allScenery: SmallSceneryObject[]): { fullTile: PlacementOption[]; quarterTile: PlacementOption[] } {
   const fullTile: PlacementOption[] = [];
   const quarterTile: PlacementOption[] = [];
 
@@ -259,9 +266,9 @@ function placeObject(
     tertiaryColour: 0
   };
 
-  // Don't write on a tile that already has stuff
-  const tileHere = map.getTile(location.x, location.y);
-  if (tileHere.elements.filter(e => e.type !== "surface").length > 0)
+  // The server sends its placements to the clients. If they also placed objects themselves,
+  // everything would be placed once per player.
+  if (network.mode === "client")
     return;
 
   context.queryAction("smallsceneryplace", args, (result: GameActionResult) => {

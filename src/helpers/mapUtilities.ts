@@ -17,6 +17,10 @@ export abstract class MapUtilities {
     };
   }
 
+  public static isOnMap(tile: CoordsXY): boolean {
+    return tile.x >= 0 && tile.x < map.size.x && tile.y >= 0 && tile.y < map.size.y;
+  }
+
   public static neighborTiles(tile: CoordsXY): CoordsXY[] {
     const neighbors: CoordsXY[] = [];
     for (let dy = -1; dy <= 1; dy++) {

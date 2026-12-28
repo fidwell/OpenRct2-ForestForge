@@ -1,4 +1,5 @@
 import { tabwindow } from "openrct2-flexui";
+import { registerFillAction } from "./services/fillAction";
 import { PaletteList } from "./ui/paletteList";
 import { PaletteSelectionModel } from "./ui/paletteSelection";
 import { ToolActivator } from "./ui/toolActivator";
@@ -25,6 +26,9 @@ const pluginWindow = tabwindow({
 });
 
 export function startup() {
+  // Needed on every machine in a network game, including headless servers
+  registerFillAction();
+
   if (typeof ui !== "undefined") {
     ui.registerMenuItem("Forest Forge", () => {
       if (isWindowOpen && windowHandle) {

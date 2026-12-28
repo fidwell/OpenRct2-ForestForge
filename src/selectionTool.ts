@@ -1,6 +1,6 @@
 import { MapUtilities } from "./helpers/mapUtilities";
 import Palette from "./palettes/Palette";
-import fillSelectionWithScenery from "./services/selectionFiller";
+import { requestFill } from "./services/fillAction";
 
 export type BrushMode = "add" | "remove";
 
@@ -40,7 +40,7 @@ export class SelectionTool {
   }
 
   apply(settings: FillSettings): void {
-    fillSelectionWithScenery(this._selection, settings);
+    requestFill(this._selection, settings);
     this.cancel();
   }
 
@@ -101,11 +101,7 @@ function toTile(args: ToolEventArgs): CoordsXY | undefined {
   if (!args.mapCoords || args.tileElementIndex === undefined)
     return undefined;
   const tile = MapUtilities.toTileCoords(args.mapCoords);
-  return isOnMap(tile) ? tile : undefined;
-}
-
-function isOnMap(tile: CoordsXY): boolean {
-  return tile.x >= 0 && tile.x < map.size.x && tile.y >= 0 && tile.y < map.size.y;
+  return MapUtilities.isOnMap(tile) ? tile : undefined;
 }
 
 function applyBrush(tool: SelectionTool, center: CoordsXY): void {
@@ -171,7 +167,7 @@ function getBrushTiles(center: CoordsXY, size: number): CoordsXY[] {
     for (let dx = -radius; dx <= radius; dx++) {
       if ((dx * dx) + (dy * dy) <= radius * radius) {
         const tile = { x: center.x + dx, y: center.y + dy };
-        if (isOnMap(tile)) {
+        if (MapUtilities.isOnMap(tile)) {
           tiles.push(tile);
         }
       }
