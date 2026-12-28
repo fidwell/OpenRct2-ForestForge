@@ -6,9 +6,11 @@
   "scripts": {
     "start": "nodemon --watch ./src --ext js,ts --exec \"npm run build:dev\"",
     "build": "rollup --config rollup.config.js --environment BUILD:production",
-    "build:dev": "rollup --config rollup.config.js"
+    "build:dev": "rollup --config rollup.config.js",
+    "typecheck": "tsc"
   },
   "devDependencies": {
+    "@openrct2/types": "0.5.8",
     "@rollup/plugin-node-resolve": "^15.0.1",
     "@rollup/plugin-terser": "^0.4.0",
     "@rollup/plugin-typescript": "^11.0.0",

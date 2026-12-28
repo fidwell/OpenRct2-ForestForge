@@ -1,4 +1,4 @@
-/// <reference path="../lib/openrct2.d.ts" />
+/// <reference types="@openrct2/types" />
 
 import { startup } from "./startup";
 
@@ -9,6 +9,6 @@ registerPlugin({
   type: "remote",
   licence: "MIT",
   minApiVersion: 111,
-  targetApiVersion: 128, // src/openrct2/scripting/ScriptEngine.h
+  targetApiVersion: 127, // src/openrct2/scripting/ScriptEngine.h
   main: startup,
 });

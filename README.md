@@ -5,7 +5,6 @@ A plugin for OpenRCT2 that procedurally generates foliage in a painted area.
 ## Planned features
 
 - More predefined palettes
-- Support for user-defined palettes
 - Change surface type (maybe)
 
 ## Installation
@@ -14,6 +13,21 @@ A plugin for OpenRCT2 that procedurally generates foliage in a painted area.
 2. Download the latest version of the plugin from the [Releases page](https://github.com/fidwell/OpenRct2-ForestForge/releases).
 3. Put the downloaded .js file into your `/OpenRCT2/plugin` folder.
 4. The plugin settings window can be found in-game in the dropdown menu under the map icon.
+
+For multiplayer, install the plugin on the server. Players who join get it automatically.
+
+## Usage
+
+1. Open **Forest Forge** from the map menu.
+2. Choose a palette, brush size, and density.
+3. Click **Activate tool** and paint the area you want to fill. Use **Remove** mode to unselect tiles.
+4. Click **Apply**.
+
+Tiles that already have something on them are skipped. If some objects can't be placed, try turning on the "Disable clearance checks" cheat.
+
+### Custom palettes
+
+Use the second tab to create a palette, or copy a built-in one to edit. To add an object, click the eyedropper, then click a piece of small scenery in your park. You can set each object's weight (how often it appears), vertical offset (how deep it's buried), and colour.
 
 ## Credits
 
