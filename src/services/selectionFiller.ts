@@ -11,6 +11,7 @@ const fullTileFlag = 1 << 0;
 const recentHistoryLength = 8;
 const maxLoggedPlacementErrors = 5;
 const fringeWidth = 3;
+const minPlacementHeight = 1; // The game treats z = 0 as "place on the surface"
 
 interface PlacementOption {
   readonly key: string;
@@ -254,10 +255,12 @@ function placeObject(
   quadrant: number,
   onError: () => void) {
   const mapCoords = MapUtilities.toMapCoords(location);
+  // On very low land, bury the object only as deep as the map allows
+  const height = Math.max(minPlacementHeight, baseHeight - (option.desc.verticalOffset ?? 0));
   const args = <SmallSceneryPlaceArgs>{
     x: mapCoords.x,
     y: mapCoords.y,
-    z: (baseHeight - (option.desc.verticalOffset ?? 0)) << 3,
+    z: height << 3,
     direction: context.getRandom(0, 4),
     object: option.object.index,
     quadrant: quadrant,
