@@ -96,6 +96,10 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
       logger.error("Found either no surfaces or more than one.");
       continue;
     }
+
+    if (surfaces[0].waterHeight > surfaces[0].baseZ)
+      continue;
+
     // Don't write on a tile that already has stuff
     if (tileHere.elements.some(e => e.type !== "surface" && !e.isGhost))
       continue;

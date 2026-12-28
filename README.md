@@ -23,7 +23,7 @@ For multiplayer, install the plugin on the server. Players who join get it autom
 3. Click **Activate tool** and paint the area you want to fill. Use **Remove** mode to unselect tiles.
 4. Click **Apply**.
 
-Tiles that already have something on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
+Tiles that are under water or already have something on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
 
 ### Custom palettes
 
