@@ -2,11 +2,6 @@
 
 A plugin for OpenRCT2 that procedurally generates foliage in a painted area.
 
-## Planned features
-
-- More predefined palettes
-- Change surface type (maybe)
-
 ## Installation
 
 1. This plugin requires at least OpenRCT2 version v0.5.0 (release) or the newest develop version.
@@ -28,6 +23,23 @@ There are two tools:
 - **Sculpt**: grow a forest while you drag. It blends in with nearby scenery and never replaces any. Use **Remove** mode to clear scenery (only touching items in the selected palette).
 
 Tiles that are under water or already have something else on them are skipped. The "Disable clearance checks" and "Disable support limits" cheats are turned on while scenery is placed, then set back to how you had them.
+
+### Built-in palettes
+
+- Autumn
+- Coniferous forest
+- Desert
+- Highlands
+- Jungle
+- Mediterranean
+- Mixed woodland
+- Pine forest
+- Redwood forest
+- Snowy forest
+- Swamp
+- Tropical coast
+
+Scenery that isn't available in your park is skipped, so some palettes may look sparse. The plugin tells you how many objects are missing.
 
 ### Custom palettes
 

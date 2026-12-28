@@ -8,7 +8,7 @@ const incomplete = palette("AAA",
   sceneryDesc(full), sceneryDesc(missing), sceneryDesc(missing, { primaryColour: 3 }), sceneryDesc(quarter));
 
 test("the main tab counts missing objects, following the selected palette", () => {
-  const game = new Game({ palettes: [incomplete, palette("BBB", sceneryDesc(full))] });
+  const game = new Game({ palettes: [incomplete, palette("AAB", sceneryDesc(full))] });
   game.openPlugin();
   assert.ok(game.labels.includes(message), game.labels.join(" | "));
 
@@ -19,7 +19,7 @@ test("the main tab counts missing objects, following the selected palette", () =
   assert.ok(game.labels.includes(message), game.labels.join(" | "));
 
   game.showTab(1);
-  game.selectPalette("BBB");
+  game.selectPalette("AAB");
   game.showTab(0);
   assert.ok(!game.labels.some(l => l.includes("not in this park")), game.labels.join(" | "));
 });

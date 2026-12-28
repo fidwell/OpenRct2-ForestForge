@@ -3,6 +3,8 @@ import Palette from "../palette";
 import SceneryDesc from "../sceneryDesc";
 
 export const mixedWoodland = new Palette("Mixed woodland", <SceneryDesc[]>[
+  new SceneryDesc("rct2.scenery_small.tbp", 2),
+  new SceneryDesc("rct2.scenery_small.tsb", 2),
   new SceneryDesc("rct2.scenery_small.tap", 1),
   new SceneryDesc("rct2.scenery_small.tcc", 1),
   new SceneryDesc("rct2.scenery_small.tcf", 3),

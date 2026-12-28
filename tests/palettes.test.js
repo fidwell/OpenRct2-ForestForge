@@ -39,7 +39,7 @@ test("changing an object keeps its weight and vertical offset", () => {
 test("the eyedropper stops when the selection changes", () => {
   const changes = {
     "another object": game => game.selectObject(1),
-    "another palette": game => game.selectPalette("BBB"),
+    "another palette": game => game.selectPalette("AAB"),
     "a built-in palette": game => game.selectPalette("Desert"),
     "another palette on the main tab": game => {
       game.showTab(0);
@@ -55,7 +55,7 @@ test("the eyedropper stops when the selection changes", () => {
   };
   for (const button of [addObject, changeObject]) {
     for (const [name, change] of Object.entries(changes)) {
-      const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter)), palette("BBB", sceneryDesc(full)));
+      const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter)), palette("AAB", sceneryDesc(full)));
       game.click(button);
       assert.ok(game.ui.tool);
       change(game);
@@ -80,12 +80,12 @@ test("the eyedropper stays active while the selected object is edited", () => {
 });
 
 test("deleting an object uses the palette the dialog was opened from", () => {
-  const game = editorWith(palette("AAA", sceneryDesc(full)), palette("BBB", sceneryDesc(full)));
+  const game = editorWith(palette("AAA", sceneryDesc(full)), palette("AAB", sceneryDesc(full)));
   game.click("Delete selected object");
-  game.selectPalette("BBB");
+  game.selectPalette("AAB");
   game.click("Delete");
   assert.equal(game.stored("AAA").objects.length, 0);
-  assert.equal(game.stored("BBB").objects.length, 1);
+  assert.equal(game.stored("AAB").objects.length, 1);
 });
 
 test("renaming keeps changes made while the dialog was open", () => {
@@ -110,7 +110,7 @@ test("renaming doesn't bring back a deleted palette", () => {
 });
 
 test("deleting the first palette shows the next one", () => {
-  const game = editorWith(palette("AAA", sceneryDesc(full)), palette("BBB", sceneryDesc(full), sceneryDesc(quarter)));
+  const game = editorWith(palette("AAA", sceneryDesc(full)), palette("AAB", sceneryDesc(full), sceneryDesc(quarter)));
   game.click("Delete selected palette");
   game.click("Delete");
   assert.equal(game.stored("AAA"), undefined);
@@ -177,8 +177,8 @@ test("each colour is saved, and kept by other changes", () => {
   game.click("Copy selected palette");
   assert.deepEqual(game.stored("AAA copy").objects, [expected, expected]);
   game.click("Rename selected palette");
-  game.enterName("BBB");
-  assert.deepEqual(game.stored("BBB").objects, [expected, expected]);
+  game.enterName("AAB");
+  assert.deepEqual(game.stored("AAB").objects, [expected, expected]);
 });
 
 test("the eyedropper copies every colour the object has", () => {
@@ -247,7 +247,7 @@ test("the eyedropper explains a wrong click, and stays active", () => {
 });
 
 test("the highlighted rows follow what is being edited", () => {
-  const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter), sceneryDesc(colourable)), palette("BBB", sceneryDesc(full)));
+  const game = editorWith(palette("AAA", sceneryDesc(full), sceneryDesc(quarter), sceneryDesc(colourable)), palette("AAB", sceneryDesc(full)));
   assert.deepEqual(game.highlightedRows, [0, 0]);
   game.selectObject(2);
   assert.deepEqual(game.highlightedRows, [0, 2]);
@@ -268,7 +268,7 @@ test("the highlighted rows follow what is being edited", () => {
 
   game.click("Copy selected palette");
   assert.deepEqual(game.highlightedRows, [1, 0]);
-  game.selectPalette("BBB");
+  game.selectPalette("AAB");
   assert.deepEqual(game.highlightedRows, [2, 0]);
   game.selectPalette("Desert");
   assert.deepEqual(game.highlightedRows, [game.paletteNames.indexOf("Desert"), 0]);
@@ -283,8 +283,8 @@ test("the name dialog starts with the current name, and ignores blank ones", () 
 
   game.click("Create new palette");
   assert.equal(game.textInput.initialValue, "");
-  game.enterName(" BBB ");
-  assert.deepEqual(game.storage.map(p => p.name), ["AAA", "BBB"]);
+  game.enterName(" AAB ");
+  assert.deepEqual(game.storage.map(p => p.name), ["AAA", "AAB"]);
 });
 
 test("the objects of a built-in palette can be viewed, but not changed", () => {

@@ -3,6 +3,10 @@ import Palette from "../palette";
 import SceneryDesc from "../sceneryDesc";
 
 export const pineForest = new Palette("Pine forest", <SceneryDesc[]>[
+  new SceneryDesc("rct2.scenery_small.tsp", 3),
+  new SceneryDesc("rct2.scenery_small.tsp", 2, { verticalOffset: 4 }),
+  new SceneryDesc("rct2.scenery_small.tcrp", 3),
+  new SceneryDesc("rct2.scenery_small.tcrp", 2, { verticalOffset: 4 }),
   new SceneryDesc("rct2.scenery_small.twn", 1),
   new SceneryDesc("rct2.scenery_small.twn", 1, { verticalOffset: 4 }),
   new SceneryDesc("rct2.scenery_small.tsb", 1),
