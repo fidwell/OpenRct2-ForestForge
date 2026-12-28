@@ -40,10 +40,6 @@ export default function fillSelectionWithScenery(selection: CoordsXY[], settings
   if (fullTile.length === 0 && quarterTile.length === 0)
     return;
 
-  if (!cheats.disableClearanceChecks) {
-    logger.warning("Clearance checks are on. Some objects might not be able to be placed.");
-  }
-
   const selectionKeys = new Set(selection.map(MapUtilities.tileKey));
   const boundaryDepths = computeBoundaryDepths(selection, selectionKeys);
   const placedKeys = new Map<string, string[]>();

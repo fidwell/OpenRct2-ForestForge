@@ -3,6 +3,7 @@ import Palette from "../palettes/Palette";
 import { PaletteType } from "../palettes/PaletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
 import { FillSettings } from "./fillSettings";
+import { withPlacementCheats } from "./placementCheats";
 import fillSelectionWithScenery, { resolveOptions } from "./selectionFiller";
 
 const actionName = "forestforge.fill";
@@ -97,7 +98,7 @@ function executeFill(event: GameActionEventArgs<FillArgs>): GameActionResult {
     "",
     objects.map(o => new SceneryDesc(o.identifier, o.weight, o.primaryColour, o.verticalOffset)),
     PaletteType.Custom);
-  fillSelectionWithScenery(selection, new FillSettings(palette, density));
+  withPlacementCheats(() => fillSelectionWithScenery(selection, new FillSettings(palette, density)));
   return {};
 }
 
