@@ -1,11 +1,11 @@
-import Palette from "./Palette";
+import Palette from "./palette";
+import PaletteStorage from "./paletteStorage";
 import { coniferousForest } from "./presets/coniferousForest";
 import { desert } from "./presets/desert";
 import { mixedWoodland } from "./presets/mixedWoodland";
 import { pineForest } from "./presets/pineForest";
 import { snowyForest } from "./presets/snowyForest";
 import { swamp } from "./presets/swamp";
-import StorageService from "./storageService";
 
 export abstract class PaletteFactory {
   public static palettes(): Palette[] {
@@ -16,7 +16,7 @@ export abstract class PaletteFactory {
       coniferousForest,
       pineForest,
       snowyForest,
-      ...StorageService.getStoredPalettes()
+      ...PaletteStorage.getStoredPalettes()
     ];
     palettes.sort((a, b) => a.name.localeCompare(b.name));
     return palettes;

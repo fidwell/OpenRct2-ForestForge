@@ -1,6 +1,6 @@
 import { Colour } from "openrct2-flexui";
-import Palette from "./Palette";
-import { PaletteType } from "./PaletteType";
+import Palette from "./palette";
+import { PaletteType } from "./paletteType";
 import SceneryDesc from "./sceneryDesc";
 
 const pluginNamespace = "ForestForge";
@@ -21,7 +21,7 @@ type StoredPalette = {
   objects?: StoredSceneryDesc[];
 };
 
-export default class StorageService {
+export default class PaletteStorage {
   private static readonly changeListeners = new Set<() => void>();
 
   public static subscribe(listener: () => void): () => void {
@@ -35,7 +35,7 @@ export default class StorageService {
     if (palette.type === PaletteType.BuiltIn)
       return;
 
-    const storedPalettes = StorageService.getStoredPalettes()
+    const storedPalettes = PaletteStorage.getStoredPalettes()
       .filter(p => p.name !== palette.name);
     storedPalettes.push(palette);
     this.setStoredPalettes(storedPalettes);

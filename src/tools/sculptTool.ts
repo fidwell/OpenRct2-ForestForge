@@ -1,6 +1,6 @@
 import { beginStroke, requestSculpt, SculptStroke } from "../actions/sculptAction";
 import { MapUtilities } from "../helpers/mapUtilities";
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 import { BrushMode, BrushTool } from "./brushTool";
 
 /** Grows or clears forest under the brush while dragging. */

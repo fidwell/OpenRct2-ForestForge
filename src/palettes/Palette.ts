@@ -1,4 +1,4 @@
-import { PaletteType } from "./PaletteType";
+import { PaletteType } from "./paletteType";
 import SceneryDesc from "./sceneryDesc";
 
 export default class Palette {

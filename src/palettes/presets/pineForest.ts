@@ -1,5 +1,5 @@
 import { Colour } from "openrct2-flexui";
-import Palette from "../Palette";
+import Palette from "../palette";
 import SceneryDesc from "../sceneryDesc";
 
 export const pineForest = new Palette("Pine forest", <SceneryDesc[]>[

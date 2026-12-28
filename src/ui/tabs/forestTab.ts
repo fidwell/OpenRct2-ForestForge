@@ -13,7 +13,7 @@ import { WindowTab } from "./windowTab";
 
 type ToolType = "fill" | "sculpt";
 
-export class ToolActivator extends WindowTab {
+export class ForestTab extends WindowTab {
   private activeTool: BrushTool | undefined = undefined;
   private readonly brush = new BrushControls(() => this.activeTool?.refreshPreview());
   private readonly buttonText = store<string>("Activate tool");

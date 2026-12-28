@@ -1,8 +1,8 @@
 import { store } from "openrct2-flexui";
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
-import { PaletteType } from "../palettes/PaletteType";
-import StorageService from "../palettes/storageService";
+import PaletteStorage from "../palettes/paletteStorage";
+import { PaletteType } from "../palettes/paletteType";
 
 export interface PaletteRef {
   name: string;
@@ -20,7 +20,7 @@ export class PaletteSelectionModel {
 
   constructor() {
     this.refresh();
-    StorageService.subscribe(() => this.refresh());
+    PaletteStorage.subscribe(() => this.refresh());
 
     this.selectedIndex.subscribe((index) => {
       this.syncSelectedCell(index);

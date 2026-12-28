@@ -3,7 +3,7 @@ import { MapUtilities } from "../helpers/mapUtilities";
 import { clamp } from "../helpers/mathUtilities";
 import { groundHeight } from "../helpers/slopeUtilities";
 import { tileRoll } from "../helpers/tileRoll";
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 import { FillSettings } from "./fillSettings";
 import { heightMultiplier, isFullTile, pickWeighted, PlacementErrors, PlacementOption, placeObject, rankQuadrants, resolveOptions, usableOptions } from "./placement";
 import { withPlacementCheats } from "./placementCheats";

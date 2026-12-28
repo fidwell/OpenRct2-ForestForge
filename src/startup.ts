@@ -2,18 +2,18 @@ import { tabwindow } from "openrct2-flexui";
 import { registerFillAction } from "./actions/fillAction";
 import { registerSculptActions } from "./actions/sculptAction";
 import { PaletteSelectionModel } from "./ui/paletteSelection";
-import { PaletteList } from "./ui/tabs/paletteList";
+import { ForestTab } from "./ui/tabs/forestTab";
+import { PaletteTab } from "./ui/tabs/paletteTab";
 import { SampleTab } from "./ui/tabs/sampleTab";
-import { ToolActivator } from "./ui/tabs/toolActivator";
 
 let isWindowOpen = false;
 let windowHandle: ReturnType<typeof pluginWindow.open> | undefined;
 
 const paletteSelection = new PaletteSelectionModel();
-const toolActivator = new ToolActivator(paletteSelection);
-const paletteList = new PaletteList(paletteSelection, () => toolActivator.cancelActiveTool());
-const sampleTab = new SampleTab((name, objects) => paletteList.addPalette(name, objects));
-const tabs = [toolActivator, paletteList, sampleTab];
+const forestTab = new ForestTab(paletteSelection);
+const paletteTab = new PaletteTab(paletteSelection, () => forestTab.cancelActiveTool());
+const sampleTab = new SampleTab((name, objects) => paletteTab.addPalette(name, objects));
+const tabs = [forestTab, paletteTab, sampleTab];
 
 const pluginWindow = tabwindow({
   title: "Forest Forge",
@@ -23,8 +23,8 @@ const pluginWindow = tabwindow({
   onClose: () => {
     isWindowOpen = false;
     windowHandle = undefined;
-    toolActivator.cancelActiveTool();
-    paletteList.cancelPendingActions();
+    forestTab.cancelActiveTool();
+    paletteTab.cancelPendingActions();
     sampleTab.cancelActiveTool();
   }
 });

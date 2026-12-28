@@ -1,10 +1,10 @@
 import { store, WritableStore } from "openrct2-flexui";
 import identifierHelper from "../helpers/identifierHelper";
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
-import { PaletteType } from "../palettes/PaletteType";
+import PaletteStorage from "../palettes/paletteStorage";
+import { PaletteType } from "../palettes/paletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
-import StorageService from "../palettes/storageService";
 import { describeMissing, loadedScenery } from "../scenery/loadedScenery";
 import { startEyedropper, stopEyedropper } from "../tools/eyedropper";
 import showConfirm, { closeConfirm } from "./dialogs/confirm";
@@ -14,7 +14,7 @@ import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
 
 const noPalette = new Palette("", []);
 
-/** The state of the palette tab, and everything the player can do there. `PaletteList` shows it. */
+/** The state of the palette tab, and everything the player can do there. `PaletteTab` shows it. */
 export class PaletteEditor {
   readonly paletteRows = store<ListViewItem[]>([]);
   readonly hasNoPalette = store<boolean>(true);
@@ -64,7 +64,7 @@ export class PaletteEditor {
       if (!palette)
         return;
       stopEyedropper();
-      StorageService.removePalette(target.name);
+      PaletteStorage.removePalette(target.name);
       this.addPalette(name, palette.objects);
     });
   }
@@ -82,7 +82,7 @@ export class PaletteEditor {
       const index = this.model.selectedIndex.get();
       const wasSelected = this.model.getSelectedPalette() === palette;
       stopEyedropper();
-      StorageService.removePalette(target.name);
+      PaletteStorage.removePalette(target.name);
       if (wasSelected) {
         this.model.selectIndex(Math.min(index, this.model.getPalettes().length - 1));
         // The index may be unchanged, in which case its subscribers aren't notified
@@ -260,7 +260,7 @@ export class PaletteEditor {
   /** Saves a palette and selects it, along with one of its objects. */
   private savePalette(palette: Palette, objectIndex: number = 0): void {
     this.model.requestSelection({ name: palette.name, type: palette.type });
-    StorageService.storePalette(palette);
+    PaletteStorage.storePalette(palette);
     // The selected index may be unchanged, in which case its subscribers aren't notified
     this.showPalette(this.model.getSelectedPalette(), objectIndex);
     this.stopPickingIfSelectionChanged();

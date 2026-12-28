@@ -1,6 +1,6 @@
 import { MapUtilities } from "../helpers/mapUtilities";
-import Palette from "../palettes/Palette";
-import { PaletteType } from "../palettes/PaletteType";
+import Palette from "../palettes/palette";
+import { PaletteType } from "../palettes/paletteType";
 import SceneryDesc from "../palettes/sceneryDesc";
 import { loadedScenery } from "../scenery/loadedScenery";
 

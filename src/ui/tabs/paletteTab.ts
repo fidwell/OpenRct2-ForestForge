@@ -7,7 +7,7 @@ import { WindowTab } from "./windowTab";
 const buttonSize = 24;
 
 /** The layout of the palette tab. `PaletteEditor` does the work. */
-export class PaletteList extends WindowTab {
+export class PaletteTab extends WindowTab {
   private readonly editor: PaletteEditor;
 
   constructor(model: PaletteSelectionModel, beforePicking: () => void) {

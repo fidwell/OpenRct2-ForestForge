@@ -1,4 +1,4 @@
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 
 /** The small scenery objects loaded in the current park, by identifier. */
 export function loadedScenery(): Map<string, SmallSceneryObject> {

@@ -2,7 +2,7 @@ import simplify from "../helpers/identifierHelper";
 import * as logger from "../helpers/logger";
 import { MapUtilities } from "../helpers/mapUtilities";
 import { randomFloat } from "../helpers/mathUtilities";
-import Palette from "../palettes/Palette";
+import Palette from "../palettes/palette";
 import SceneryDesc from "../palettes/sceneryDesc";
 
 const fullTileFlag = 1 << 0;
