@@ -8,6 +8,7 @@ registerPlugin({
   authors: ["fidwell"],
   type: "remote",
   licence: "MIT",
+  minApiVersion: 111,
   targetApiVersion: 128, // src/openrct2/scripting/ScriptEngine.h
   main: startup,
 });
