@@ -1,17 +1,19 @@
-import { button, horizontal, label, spinner, store } from "openrct2-flexui";
+import { button, horizontal, label, spinner, store, WritableStore } from "openrct2-flexui";
 import { maxBrushSize } from "../actions/sculptAction";
 import { clamp } from "../helpers/mathUtilities";
 import { BrushMode } from "../tools/brushTool";
 
 /** The brush size and Add/Remove controls that the tools have in common. */
 export class BrushControls {
-  private readonly size = store<number>(1);
+  private readonly size: WritableStore<number>;
   private readonly mode = store<BrushMode>("add");
   private readonly isAdding = store<boolean>(true);
   private readonly isRemoving = store<boolean>(false);
 
   /** @param onChange Called when the player changes the brush. */
-  constructor(private readonly onChange: () => void) { }
+  constructor(private readonly onChange: () => void, initialSize: number = 1) {
+    this.size = store<number>(initialSize);
+  }
 
   readonly getSize = () => this.size.get();
   readonly getMode = () => this.mode.get();

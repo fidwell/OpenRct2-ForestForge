@@ -2,12 +2,7 @@ import { store } from "openrct2-flexui";
 import Palette from "../palettes/palette";
 import { PaletteFactory } from "../palettes/paletteFactory";
 import PaletteStorage from "../palettes/paletteStorage";
-import { PaletteType } from "../palettes/paletteType";
-
-export interface PaletteRef {
-  name: string;
-  type: PaletteType;
-}
+import { loadSettings, PaletteRef, saveSettings } from "./settings";
 
 export class PaletteSelectionModel {
   readonly names = store<string[]>([]);
@@ -19,11 +14,15 @@ export class PaletteSelectionModel {
   private suppressCellSync = false;
 
   constructor() {
-    this.refresh();
-    PaletteStorage.subscribe(() => this.refresh());
+    this.refresh(loadSettings().palette);
+    PaletteStorage.subscribe(() => {
+      this.refresh();
+      this.saveSelection(); // The index may be unchanged, in which case its subscribers aren't notified
+    });
 
     this.selectedIndex.subscribe((index) => {
       this.syncSelectedCell(index);
+      this.saveSelection();
     });
 
     this.selectedCell.subscribe((cell) => {
@@ -81,6 +80,15 @@ export class PaletteSelectionModel {
 
     this.selectedIndex.set(0);
     this.syncSelectedCell(0);
+  }
+
+  /** Remembers the selected palette for the next time the plugin starts. */
+  private saveSelection(): void {
+    const selected = this.getRef(this.getSelectedPalette());
+    const saved = loadSettings().palette;
+    if (selected && (selected.name !== saved?.name || selected.type !== saved.type)) {
+      saveSettings({ palette: selected });
+    }
   }
 
   private getRef(palette: Palette | undefined): PaletteRef | null {

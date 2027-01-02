@@ -9,9 +9,8 @@ import { SculptTool } from "../../tools/sculptTool";
 import { SelectionTool } from "../../tools/selectionTool";
 import { BrushControls } from "../brushControls";
 import { PaletteSelectionModel } from "../paletteSelection";
+import { loadSettings, saveSettings, ToolType } from "../settings";
 import { WindowTab } from "./windowTab";
-
-type ToolType = "fill" | "sculpt";
 
 const introductions: Record<ToolType, string> = {
   fill: "Select an area, then click Apply.",
@@ -20,12 +19,16 @@ const introductions: Record<ToolType, string> = {
 
 export class ForestTab extends WindowTab {
   private activeTool: BrushTool | undefined = undefined;
-  private readonly brush = new BrushControls(() => this.activeTool?.refreshPreview());
+  private readonly initialSettings = loadSettings();
+  private readonly brush = new BrushControls(() => {
+    this.activeTool?.refreshPreview();
+    saveSettings({ brushSize: this.brush.getSize() });
+  }, this.initialSettings.brushSize);
   private readonly buttonText = store<string>("Activate tool");
-  private readonly density = store<number>(10);
-  private readonly toolType = store<ToolType>("fill");
-  private readonly fillPressed = store<boolean>(true);
-  private readonly sculptPressed = store<boolean>(false);
+  private readonly density = store<number>(this.initialSettings.density);
+  private readonly toolType = store<ToolType>(this.initialSettings.tool);
+  private readonly fillPressed = compute(this.toolType, type => type === "fill");
+  private readonly sculptPressed = compute(this.toolType, type => type === "sculpt");
   private readonly missingObjects = store<string>("");
   private readonly model: PaletteSelectionModel;
 
@@ -76,6 +79,7 @@ export class ForestTab extends WindowTab {
             step: 1,
             onChange: (value: number) => {
               this.density.set(clamp(Math.floor(value), 1, maxDensity));
+              saveSettings({ density: this.density.get() });
             }
           })
         ]
@@ -131,8 +135,7 @@ export class ForestTab extends WindowTab {
     const wasActive = this.activeTool !== undefined;
     this.cancelActiveTool();
     this.toolType.set(type);
-    this.fillPressed.set(type === "fill");
-    this.sculptPressed.set(type === "sculpt");
+    saveSettings({ tool: type });
     if (wasActive) {
       this.activateTool();
     }

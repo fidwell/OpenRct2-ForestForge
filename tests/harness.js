@@ -54,6 +54,7 @@ export class Game {
   seed = 12345;
   images = {}; // The size and offset of images by id, where they matter
 
+  #storage;
   #tiles = new Map();
   #tileGeneration = 0;
   #queue = [];
@@ -65,11 +66,12 @@ export class Game {
   /**
    * @param mode The network mode: "none", "server" or "client".
    * @param groups The permissions of each player by id.
+   * @param settings The stored settings.
    */
-  constructor({ mode = "none", playerId = 0, permissions = { 0: ["scenery"] }, headless = false, palettes = [defaultPalette] } = {}) {
+  constructor({ mode = "none", playerId = 0, permissions = { 0: ["scenery"] }, headless = false, palettes = [defaultPalette], settings } = {}) {
     this.mode = mode;
     this.playerId = playerId;
-    this.storage = structuredClone(palettes);
+    this.#storage = structuredClone({ "ForestForge.palettes": palettes, "ForestForge.settings": settings });
     this.availableObjects = objects;
     const game = this;
 
@@ -100,8 +102,8 @@ export class Game {
       context: {
         get paused() { return game.isPaused; },
         sharedStorage: {
-          get: (_, fallback) => structuredClone(this.storage) ?? fallback,
-          set: (_, value) => { this.storage = structuredClone(value); }
+          get: (key, fallback) => structuredClone(this.#storage[key]) ?? fallback,
+          set: (key, value) => { this.#storage[key] = structuredClone(value); }
         },
         getIcon: () => 1,
         getRandom: (min, max) => {
@@ -504,6 +506,20 @@ export class Game {
   pick(object, primaryColour = 0, secondaryColour = 0, tertiaryColour = 0) {
     this.addElement(1, 1, { type: "small_scenery", object: object.index, primaryColour, secondaryColour, tertiaryColour });
     this.mouse("onDown", 1, 1, this.#elements(1, 1).length - 1);
+  }
+
+  /** The stored palettes. */
+  get storage() {
+    return this.#storage["ForestForge.palettes"];
+  }
+
+  get settings() {
+    return this.#storage["ForestForge.settings"];
+  }
+
+  /** Starts the game again, with what the plugin has stored. */
+  restart() {
+    return new Game({ palettes: this.storage, settings: this.settings });
   }
 
   stored(name) {

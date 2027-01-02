@@ -10,7 +10,8 @@ import { startEyedropper, stopEyedropper } from "../tools/eyedropper";
 import showConfirm, { closeConfirm } from "./dialogs/confirm";
 import showRenamer from "./dialogs/renamer";
 import { ObjectDetails } from "./objectDetails";
-import { PaletteRef, PaletteSelectionModel } from "./paletteSelection";
+import { PaletteSelectionModel } from "./paletteSelection";
+import { PaletteRef } from "./settings";
 
 const noPalette = new Palette("", []);
 
