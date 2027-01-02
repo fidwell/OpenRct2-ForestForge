@@ -47,6 +47,8 @@ Use the second tab to create a palette, or copy a built-in one to edit. To add a
 
 Or use the third tab to make a palette from scenery that is already in your park: activate the tool, paint over the scenery, and click **Create palette**.
 
+To share a palette, click the export button (the floppy disk) and press Ctrl+C to copy its text. To add one that you received, click the import button and press Ctrl+V.
+
 ## Credits
 
 Thanks to [Basssiiie](https://github.com/Basssiiie/) for work on the [FlexUI](https://github.com/Basssiiie/OpenRCT2-FlexUI) framework and the [TypeScript template](https://github.com/Basssiiie/OpenRCT2-Simple-Typescript-Template).

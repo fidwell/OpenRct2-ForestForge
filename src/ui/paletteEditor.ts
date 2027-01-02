@@ -8,6 +8,7 @@ import SceneryDesc from "../palettes/sceneryDesc";
 import { describeMissing, loadedScenery } from "../scenery/loadedScenery";
 import { startEyedropper, stopEyedropper } from "../tools/eyedropper";
 import showConfirm, { closeConfirm } from "./dialogs/confirm";
+import { showExport, showImport } from "./dialogs/paletteSharing";
 import showRenamer from "./dialogs/renamer";
 import { ObjectDetails } from "./objectDetails";
 import { PaletteSelectionModel } from "./paletteSelection";
@@ -90,6 +91,14 @@ export class PaletteEditor {
         this.showPalette(this.model.getSelectedPalette());
       }
     });
+  }
+
+  exportPalette(): void {
+    showExport(this.palette);
+  }
+
+  importPalette(): void {
+    showImport(({ name, objects }) => this.addPalette(name, objects));
   }
 
   // ---- Objects ----

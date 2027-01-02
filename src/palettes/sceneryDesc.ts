@@ -1,5 +1,9 @@
 import { Colour } from "openrct2-flexui";
 
+// The highest values that a palette can have
+export const maxWeight = 9;
+export const maxVerticalOffset = 9;
+
 interface SceneryOptions {
   readonly primaryColour?: Colour;
   readonly secondaryColour?: Colour;

@@ -1,12 +1,8 @@
 import { isFullTile } from "../forest/placement";
 import { clamp } from "../helpers/mathUtilities";
 import { groundHeight } from "../helpers/slopeUtilities";
-import SceneryDesc from "../palettes/sceneryDesc";
+import SceneryDesc, { maxVerticalOffset, maxWeight } from "../palettes/sceneryDesc";
 import { usedColours } from "./sceneryColours";
-
-// The highest values that the palette editor allows
-const maxWeight = 9;
-const maxVerticalOffset = 9;
 
 interface Sample {
   readonly desc: SceneryDesc;

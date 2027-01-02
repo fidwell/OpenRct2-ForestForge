@@ -1,5 +1,5 @@
 import { button, Colour, colourPicker, compute, groupbox, horizontal, label, listview, spinner, Store, vertical } from "openrct2-flexui";
-import SceneryDesc from "../../palettes/sceneryDesc";
+import SceneryDesc, { maxVerticalOffset, maxWeight } from "../../palettes/sceneryDesc";
 import { PaletteEditor } from "../paletteEditor";
 import { PaletteSelectionModel } from "../paletteSelection";
 import { WindowTab } from "./windowTab";
@@ -32,7 +32,9 @@ export class PaletteTab extends WindowTab {
         iconButton("small_scenery", "Create new palette", () => editor.createPalette()),
         iconButton("rename", "Rename selected palette", () => editor.renamePalette(), editor.isReadOnly),
         iconButton("copy", "Copy selected palette", () => editor.copyPalette(), editor.hasNoPalette),
-        iconButton("demolish", "Delete selected palette", () => editor.deletePalette(), editor.isReadOnly)
+        iconButton("demolish", "Delete selected palette", () => editor.deletePalette(), editor.isReadOnly),
+        iconButton("floppy_disk", "Export selected palette as text", () => editor.exportPalette(), editor.hasNoPalette),
+        iconButton("paste", "Import a palette from text", () => editor.importPalette())
       ]),
       listview({
         columns: ["Name", "Type"],
@@ -103,7 +105,7 @@ export class PaletteTab extends WindowTab {
                       spinner({
                         tooltip: "Relative frequency this object will appear",
                         minimum: 1,
-                        maximum: 9,
+                        maximum: maxWeight,
                         value: details.weight,
                         disabled: details.isDisabled,
                         onChange: (weight: number) => {
@@ -122,7 +124,7 @@ export class PaletteTab extends WindowTab {
                       spinner({
                         tooltip: "The number of units to bury this object in the ground (higher = deeper)",
                         minimum: 0,
-                        maximum: 9,
+                        maximum: maxVerticalOffset,
                         value: details.verticalOffset,
                         disabled: details.isDisabled,
                         onChange: (verticalOffset: number) => {
