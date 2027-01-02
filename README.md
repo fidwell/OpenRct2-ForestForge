@@ -2,6 +2,8 @@
 
 A plugin for OpenRCT2 that procedurally generates foliage in a painted area.
 
+<img width="1038" height="571" alt="image" src="https://github.com/user-attachments/assets/32f60db4-efdd-41f5-b997-24a840be22ee" />
+
 ## Installation
 
 1. This plugin requires at least OpenRCT2 version v0.5.0 (release) or the newest develop version.
